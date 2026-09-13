@@ -1,0 +1,1386 @@
+<!DOCTYPE html>
+<!--
+  THE NMOS BRIDGE, DRAWN.
+
+  Owns: the one service in Server:Discovery:NMOS that is OURS — `APK-NMOS-Bridge`,
+  the agent that subscribes to the DataBus and registers what the bus carries
+  traffic about as NMOS resources. It answers "is the bus reaching NMOS, and did
+  everything on it arrive" in one screen.
+
+  IT IS NOT THE SERVER PAGE AND IT IS NOT THE CRAWLER. `index.html` draws the
+  five-service stack and probes every port it publishes; `crawler.html` walks
+  every port on the host asking for /x-nmos/ and collates whatever answers.
+  This draws ONE agent, end to end — the bus it reads, the rules it applies, the
+  Node API it serves and the registry it registers into — because the failure
+  this bench actually has is a bridge that is up on all four ports and is
+  carrying fewer elements at one end than the other.
+
+  THE CHAIN IS THE PAGE, AND THREE OF ITS FOUR LINKS ARE MEASURED.
+
+      DataBus  ──▶  the catalog  ──▶  Node API :3218  ──▶  registry :3210/:3211
+      (MQTT ws)     (not readable)     (measured)          (measured)
+
+  The catalog is the one that is not. It is state inside a Rust process with no
+  API in front of it, so the middle column states the RULES it applies —
+  transcribed from `bridge/src/element.rs`, cited line by line — and is drawn
+  in the declared style, never with a count of its own. A number in that column
+  would be this page inventing the thing it exists to check.
+
+  THE TWO GAPS ARE THE WHOLE POINT. Bus → Node API is what the bridge decided
+  not to publish; Node API → registry is what the registry did not take or has
+  since garbage-collected. Both are drawn as named lists, never as a single
+  "healthy" lamp, because each has a different cause and a different fix.
+
+  EVERY DERIVATION FROM A TOPIC IS A TRANSCRIPTION OF element.rs. `elementKey()`
+  below mirrors `observe_discovery` / `observe_baremetal`, and `leafMeaning()`
+  mirrors `leaf_meaning`. That is a fork and it is a deliberate one — the bridge
+  publishes no "what would you do with this topic" endpoint — so both carry the
+  function name they copy. When element.rs changes, this is what changes with it.
+
+  ADDRESSES. :3218 and :3211 are 127.0.0.1 because docker-compose.yml publishes
+  every port in that stack on loopback on purpose — an IS-05 Connection API is a
+  media router with no authentication in front of it. The BROKER is not: the bus
+  is `Storage-Broker`, published on every interface, so the websocket address is
+  the host this page came from on :9001, which is what every other bus reader in
+  this portal does (comMQTT/connectionPool.js).
+
+  A DASH IS NOT A ZERO, ANYWHERE. A broker that never connected and a bus with
+  nothing on it render identically as an empty list and only one of them is a
+  fact about the bench. Nothing here is cached; anything unread says so and
+  names the address it asked.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🌉 NMOS Bridge</title>
+<style>
+  /* THE THREE TONES ARE NOT THIS PAGE'S TO PICK, AND HERE THAT IS A HARDER
+     RULE THAN IT IS NEXT DOOR. `index.html` and `crawler.html` are standards
+     browsers, ruled PALETTE_NOT_STATE. This page is not: `.dot.ok`, `.dot.live`,
+     `.dot.down` and `.dot.declared` below are token WORDS, put on a node to
+     answer "is that thing there" about this bench -- did the broker answer, is
+     the node held in the registry, is this element live or only declared. So
+     `--good`, `--warn` and `--bad` are the hexes of
+     `APK:DOCKERS/APK:BareMetal/SRC/contracts/tokens/state.json`, hex for hex.
+
+     AND NOTHING HOLDS THEM THERE ANY MORE -- said plainly, because the sentence
+     that stood here said the opposite. It named a census that asserted all
+     three hexes and refused a fourth colour near one, and that census was
+     deleted on 2026-09-10 along with the tree it lived in. The tones below are
+     correct today, checked by hand against the token above; what is gone is the
+     thing that would notice if they stopped being. A comment claiming an
+     enforcer that does not exist is worse than no comment: it is exactly the
+     believed ruling that let this page ship the fourth green in the first
+     place. PLAN-765.01.
+
+     THE WORDS ARE THE SAME PROMISE. A page that follows three hexes perfectly
+     can still draw a word nobody agreed on, and this one did: four minted words
+     and a token word painted furniture grey. The two class shapes below were
+     brought onto the token's tones by PLAN-915.01 -- also by hand now, and also
+     with nothing watching.
+
+     IT SHIPPED WITH THE FOURTH GREEN ANYWAY. This comment used to read "the
+     palette is index.html's, unchanged", and it was: index.html's palette as it
+     stood the hour before PLAN-627.01 repaired it. `--good` was `#3fb950`,
+     10.35 dE from the token's green, copied out of a sibling that was under a
+     live plan at the time. PLAN-794.01. Change these only when the token
+     changes. */
+  :root {
+    --bg: #0d1117; --panel: #161b22; --sunk: #0b0f14; --line: #30363d;
+    --ink: #c9d1d9; --dim: #8b949e; --white: #ffffff;
+    --accent: #58a6ff; --good: #2ea043; --warn: #d29922; --bad: #f85149;
+    --ours: #f0883e;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg); color: var(--ink); margin: 0;
+    font: 13px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  /* ------------------------------------------------------------- toolbar */
+  header {
+    display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+    padding: 10px 16px; background: var(--panel);
+    border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 5;
+  }
+  header h1 { font-size: 15px; margin: 0; color: var(--white); font-weight: 700; }
+  header .sub { color: var(--dim); font-size: 12px; }
+  header .spacer { flex: 1; }
+  .views { display: flex; gap: 2px; }
+  .views button {
+    background: var(--sunk); color: var(--dim); border: 1px solid var(--line);
+    padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 12px;
+    font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+  }
+  .views button.active { color: var(--white); border-color: var(--accent); background: #1c2938; }
+  .tool {
+    background: var(--sunk); color: var(--ink); border: 1px solid var(--line);
+    padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px;
+  }
+  .tool:hover { border-color: var(--accent); }
+  label.live { color: var(--dim); font-size: 12px; display: flex; align-items: center; gap: 5px; cursor: pointer; }
+  .stamp { color: var(--dim); font-size: 12px; min-width: 190px; text-align: right; }
+
+  main { padding: 18px 16px 48px; max-width: 1560px; margin: 0 auto; }
+  .view { display: none; }
+  .view.active { display: block; }
+  h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--dim); margin: 26px 0 10px; font-weight: 700;
+  }
+  h2:first-child { margin-top: 0; }
+  p.note { color: var(--dim); margin: 0 0 14px; max-width: 96ch; }
+
+  /* ------------------------------------------------------------- the chain */
+  /* BUS -> CATALOG -> NODE API -> REGISTRY, left to right, because that is the
+     order a message actually travels and the two gaps are the two arrows. */
+  /* The gutters are wide enough for the badge they carry. A 30px column clipped
+     "30 lost" to "30 los", which is a page reporting a loss it will not let you
+     read -- the one thing this view exists to say. */
+  .chain {
+    display: grid; grid-template-columns: 1fr 88px 1fr 88px 1fr 88px 1fr;
+    gap: 0; align-items: start;
+  }
+  .col-head {
+    font-size: 11px; text-transform: uppercase; letter-spacing: .09em;
+    color: var(--dim); font-weight: 700; padding-bottom: 6px;
+    border-bottom: 1px solid var(--line); margin-bottom: 12px;
+  }
+  .gutter { display: flex; flex-direction: column; align-items: center; padding-top: 62px; gap: 6px; }
+  .gutter .arrow { color: var(--line); font-size: 20px; line-height: 1; }
+  .gutter .gap {
+    font-size: 10px; font-weight: 700; letter-spacing: .04em;
+    padding: 1px 5px; border-radius: 4px; white-space: nowrap; text-align: center;
+  }
+  /* THE GAP CHIPS ARE A MEASUREMENT, NOT A LIVENESS ANSWER, and that is the
+     ruling rather than the shortcut. `.dot.*` and `.s-*` above answer "is that
+     thing there" about ONE thing and are held to the token's words. A gap chip
+     answers "did everything arrive between these two links" -- a comparison of
+     two lists, true of neither end -- so `clean` / `lost` / `none` are not
+     token words, must not be added to it, and are ruled the way
+     `PALETTE_NOT_STATE` entries elsewhere are ruled: named here, beside the
+     code, because the census that would once have judged them is gone.
+
+     THE TONES ARE STILL THE TOKEN'S HEXES. Three colours for "nothing was
+     lost", "something was lost" and "nobody could tell" mean on this page what
+     they mean everywhere in this portal, and a private palette for one chip
+     would be a fourth green by another route.
+
+     AND THE NOT-READ CHIP IS AMBER. It was furniture grey -- `--dim` on
+     `--line` -- which draws a measurement NOBODY COULD MAKE as though it were
+     an ordinary quiet result, and the page contradicted itself about it inside
+     one screen: `drawGaps()` renders the identical condition as a
+     `down-panel warn` saying "This is an absent measurement, not an empty
+     result." Two surfaces, one fact, two colours. The panel was right.
+     PLAN-915.02. */
+  .gutter .gap.clean { color: var(--good); border: 1px solid var(--good); }
+  .gutter .gap.lost  { color: var(--bad);  border: 1px solid var(--bad); }
+  .gutter .gap.none  { color: var(--warn); border: 1px solid var(--warn); }
+
+  .box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  .box.ours { border-color: var(--ours); }
+  .box.core { border-color: var(--accent); }
+  /* The declared column. A dashed edge is the whole claim: nothing in this box
+     was read off anything, so it must not look like the boxes that were. */
+  .box.declared { border-style: dashed; }
+  .box-head { padding: 10px 12px; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .box-head .name { color: var(--white); font-weight: 700; font-size: 13px; }
+  .box-head .addr { color: var(--dim); font-size: 11px; }
+  .box-what { padding: 0 12px 10px; color: var(--dim); font-size: 12px; }
+  .badge {
+    font-size: 10px; letter-spacing: .05em; text-transform: uppercase;
+    padding: 2px 6px; border-radius: 4px; font-weight: 700;
+    border: 1px solid var(--line); color: var(--dim);
+  }
+  .badge.ours { color: var(--ours); border-color: var(--ours); }
+  .badge.good { color: var(--good); border-color: var(--good); }
+  .badge.warn { color: var(--warn); border-color: var(--warn); }
+  .badge.bad  { color: var(--bad);  border-color: var(--bad); }
+
+  /* A count on a box. `—` when nothing was read, and it is styled as absence. */
+  .counts { border-top: 1px solid var(--line); display: grid; grid-template-columns: 1fr 1fr; }
+  .counts .c { padding: 8px 12px; border-bottom: 1px solid rgba(48,54,61,.5); }
+  .counts .c:nth-child(odd) { border-right: 1px solid rgba(48,54,61,.5); }
+  .counts .v { color: var(--white); font-size: 19px; font-weight: 700; line-height: 1.1; }
+  .counts .v.none { color: var(--dim); font-weight: 400; }
+  .counts .k { color: var(--dim); font-size: 11px; letter-spacing: .03em; }
+  .lines { border-top: 1px solid var(--line); }
+  .lines .l {
+    display: grid; grid-template-columns: 14px 1fr auto; gap: 8px; align-items: baseline;
+    padding: 6px 12px; border-bottom: 1px solid rgba(48,54,61,.5); font-size: 12px;
+  }
+  .lines .l:last-child { border-bottom: none; }
+  .lines .l .k { color: var(--dim); }
+  .lines .l .v { color: var(--ink); text-align: right; }
+  .lines .l .v.mono { font-size: 11px; }
+  .rules { border-top: 1px solid var(--line); padding: 8px 12px; font-size: 12px; }
+  .rules div { padding: 3px 0; color: var(--dim); }
+  .rules b { color: var(--ink); font-weight: 600; }
+  .cite { padding: 8px 12px; border-top: 1px solid var(--line); color: var(--dim); font-size: 11px; }
+  .cite code { color: var(--ink); }
+
+  /* -------------------------------------------------------------- lamps */
+  /* THE CLASS NAME IS THE WORD, AND EVERY WORD HERE IS state.json's. `.dot.X`
+     and `.s-X` are the only two shapes this page spells the vocabulary in, and
+     every word in both is the token's. They were declared to a census that read
+     them class by class and held each one to the token's tone for that word;
+     that census is gone (see the `:root` note above), so what is left is this
+     list and the discipline to read it. Four words were minted here and none of
+     them survived the pass that removed the census's job:
+
+       `held`   -> `ok`.      The register was read and our node is in it.
+                              Something answered, which is what green means.
+       `absent` -> `offline`. Asked and nothing there -- an absence that was
+                              actually tested for, which is what red means.
+       `opaque` -> `partial`. The socket answered and the body could not be
+                              read. Partly there and nobody can say more, which
+                              is amber; it drew the ACCENT, and state.json rules
+                              the accent out by name because it means selection.
+       `error`  -> deleted.   `.dot.error` and `.s-error` selected nothing on
+                              this page. `probeJson` and `bus.status` do mint an
+                              `error`, but WORD and `lamp` map it to `down`
+                              before it reaches a class, which is the right
+                              arrangement and not a vocabulary.
+
+     `unknown` kept its name and lost its colour: it was `var(--line)`, the
+     furniture grey, for a word the token names amber -- the DevicesTab defect
+     state.json's own comment block records, drawn again here. A claim nobody
+     has checked is worth looking at. PLAN-915.01. */
+  .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; background: var(--dim); }
+  .dot.ok, .dot.live { background: var(--good); }
+  .dot.down, .dot.offline { background: var(--bad); }
+  .dot.declared, .dot.partial, .dot.unknown { background: var(--warn); }
+  .s-ok, .s-live { color: var(--good); }
+  .s-down, .s-offline { color: var(--bad); }
+  .s-declared, .s-partial, .s-unknown { color: var(--warn); }
+
+  /* NOT A STATE, and deliberately outside both shapes above so that neither a
+     reader nor the gate can mistake it for one. It means the question does not
+     apply to this row -- the topic names no element, the meaning has no leaf,
+     the rule earns no evidence -- and that is the one thing furniture grey is
+     right for. `s-unknown` was doing this job and the liveness one at once,
+     which is why recolouring it alone would have painted a fact amber.
+
+     IT IS DELIBERATELY NOT `.dot.moot` OR `.s-moot`. Those two shapes are the
+     declared vocabulary, and a class the gate matches through one of them must
+     be a word the token names -- whatever colour it is drawn in, because
+     `.dot.opaque` shipped in the accent and no colour rule would have caught
+     it. So the moot LAMP is the bare `.dot`, which is grey already. */
+  .moot { color: var(--dim); }
+
+  /* -------------------------------------------------------------- tables */
+  table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  th {
+    text-align: left; color: var(--dim); font-weight: 600; font-size: 11px;
+    text-transform: uppercase; letter-spacing: .05em;
+    padding: 6px 8px; border-bottom: 1px solid var(--line); white-space: nowrap;
+  }
+  td { padding: 6px 8px; border-bottom: 1px solid rgba(48,54,61,.45); vertical-align: top; }
+  tr:hover td { background: rgba(88,166,255,.05); }
+  td.mono, th.mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; }
+  td .topic { color: var(--dim); font-size: 11px; display: block; word-break: break-all; }
+  .empty { color: var(--dim); padding: 14px 8px; }
+
+  .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+  .filters button {
+    background: var(--sunk); color: var(--dim); border: 1px solid var(--line);
+    padding: 4px 9px; border-radius: 6px; cursor: pointer; font-size: 11px;
+  }
+  .filters button.active { color: var(--white); border-color: var(--accent); }
+
+  /* ------------------------------------------------------------- panels */
+  .down-panel {
+    background: #1c1114; border: 1px solid var(--bad); border-radius: 10px;
+    padding: 14px 16px; margin-bottom: 18px;
+  }
+  .down-panel.warn { background: #1c1810; border-color: var(--warn); }
+  .down-panel strong { color: var(--white); }
+  .down-panel p { color: var(--dim); margin: 8px 0 0; max-width: 96ch; }
+  .down-panel pre {
+    background: var(--sunk); border: 1px solid var(--line); border-radius: 6px;
+    padding: 8px 10px; overflow-x: auto; color: var(--ink); font-size: 12px; margin: 10px 0 0;
+  }
+  .down-panel ul { margin: 8px 0 0; padding-left: 20px; color: var(--dim); }
+  .down-panel li { margin: 2px 0; }
+  .down-panel li code { color: var(--ink); }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🌉 NMOS Bridge</h1>
+  <span class="sub">APK-NMOS-Bridge · the DataBus, published as an NMOS node</span>
+  <span class="spacer"></span>
+  <div class="views">
+    <button data-view="bridge" class="active">Bridge</button>
+    <button data-view="elements">Elements</button>
+    <button data-view="bus">Bus</button>
+  </div>
+  <label class="live"><input type="checkbox" id="live" checked> live</label>
+  <button class="tool" id="refresh">Refresh</button>
+  <span class="stamp" id="stamp">—</span>
+</header>
+
+<main>
+  <div id="context"></div>
+
+  <!-- ==================================================== 1. THE BRIDGE -->
+  <section class="view active" id="view-bridge">
+    <h2>The chain</h2>
+    <p class="note">
+      One message's whole journey, left to right. Three of the four columns are read live; the
+      middle one is state inside a Rust process with no API in front of it, so it states the rules
+      it applies rather than a count it does not have. The two arrows between the read columns are
+      the two ways an element gets lost, and each one names what it lost.
+    </p>
+
+    <div class="chain">
+      <div>
+        <div class="col-head">1 · the bus</div>
+        <div id="col-bus"></div>
+      </div>
+      <div class="gutter" id="gut-1"></div>
+      <div>
+        <div class="col-head">2 · the catalog</div>
+        <div id="col-catalog"></div>
+      </div>
+      <div class="gutter" id="gut-2"></div>
+      <div>
+        <div class="col-head">3 · the node api</div>
+        <div id="col-node"></div>
+      </div>
+      <div class="gutter" id="gut-3"></div>
+      <div>
+        <div class="col-head">4 · the registry</div>
+        <div id="col-registry"></div>
+      </div>
+    </div>
+
+    <h2>What did not arrive</h2>
+    <p class="note">
+      Empty is the healthy answer and it says so in words. A count on its own would let "nothing
+      was read" and "nothing was lost" render as the same screen.
+    </p>
+    <div id="gaps"></div>
+  </section>
+
+  <!-- ================================================== 2. THE ELEMENTS -->
+  <section class="view" id="view-elements">
+    <h2>Every element the bridge is publishing</h2>
+    <p class="note">
+      One row per Device on <code>127.0.0.1:3218</code>, with the claim each carries and whether the
+      registry is holding it. <b>Direction basis</b> is how the direction was arrived at — measured
+      off the element's own bus traffic, or inferred from its class string. <b>Evidence</b> is
+      whether anything has proved it is running: <code>status</code> means it emitted,
+      <code>config</code> means it declared itself and nothing has seen it since. <b>Endpoints</b>
+      is what each of the two endpoints claims — <code>observed</code> where traffic has actually
+      moved that way, <code>declared</code> where the endpoint is the DataBus's, offered on the
+      element's behalf.
+    </p>
+    <div class="filters" id="element-filters"></div>
+    <table>
+      <thead><tr>
+        <th></th><th>Device</th><th>Origin</th><th>Direction</th><th>Basis</th>
+        <th>Evidence</th><th>Endpoints</th><th>Registry</th><th>Bus topics</th>
+      </tr></thead>
+      <tbody id="element-rows"></tbody>
+    </table>
+  </section>
+
+  <!-- ======================================================= 3. THE BUS -->
+  <section class="view" id="view-bus">
+    <h2>What it is listening to</h2>
+    <p class="note">
+      Two subscriptions, and the twelve other topic families this bridge deliberately does not read.
+      The traffic below is this browser's own subscription to the same broker, on the same two
+      filters — so a topic here that has no element beside it is a message the bridge is seeing and
+      not publishing, and the reason is in the leaf vocabulary at the foot of this view.
+    </p>
+    <div id="bus-state"></div>
+
+    <h2>Live traffic on the two roots</h2>
+    <table>
+      <thead><tr>
+        <th></th><th>Topic</th><th>Element key it names</th><th>Leaf</th>
+        <th>What the leaf says</th><th class="mono">msgs</th><th>Last</th><th>Published</th>
+      </tr></thead>
+      <tbody id="bus-rows"></tbody>
+    </table>
+
+    <h2>The roots it does not read, and why</h2>
+    <p class="note">
+      <code>contracts/src/topics/tree.ts</code> declares fourteen topic families. These twelve are
+      not elements, and the refusal is structural rather than a name filter — see
+      <code>bridge/src/element.rs</code>. An agent registered as an NMOS device would put
+      <code>apk:audio:mqtt</code> in a plant controller's device list beside a real oscilloscope.
+    </p>
+    <table>
+      <thead><tr><th>Family</th><th>Why it is not an element</th></tr></thead>
+      <tbody id="unread-rows"></tbody>
+    </table>
+
+    <h2>The leaf vocabulary</h2>
+    <p class="note">
+      A topic's last segment describes; everything above it names. This is
+      <code>leaf_meaning()</code> in <code>bridge/src/element.rs</code>, transcribed — the closed set
+      of segments known to be a statement rather than a name. An unknown last segment is still
+      stripped, so <code>PI/{host}/web/dashboard</code> yields the element <code>PI/{host}/web</code>.
+    </p>
+    <table>
+      <thead><tr><th>Leaf</th><th>Direction it sets</th><th>Evidence it sets</th><th>Why</th></tr></thead>
+      <tbody id="leaf-rows"></tbody>
+    </table>
+  </section>
+</main>
+
+<script>
+"use strict";
+
+/* ==========================================================================
+   ADDRESSES
+
+   Two of the three are loopback and one is not, and the difference is not a
+   style choice. Every port Server:Discovery:NMOS publishes is bound to
+   127.0.0.1 on purpose; the BROKER is Storage-Broker in the sibling MQTT stack,
+   published on every interface, so the websocket address is the host this page
+   was served from — the same answer comMQTT/connectionPool.js gives.
+   ====================================================================== */
+
+const HOST = '127.0.0.1';
+const NODE_PORT = 3218;                                   // bridge/config.ini
+const REGISTRY_QUERY = 3211;                              // IS-04 Query API
+const REGISTRY_REGISTRATION = 3210;                       // IS-04 Registration API
+const API_VERSION = 'v1.3';                               // bridge/src/nmos.rs
+const NODE_BASE = `http://${HOST}:${NODE_PORT}/x-nmos/node/${API_VERSION}`;
+const QUERY_BASE = `http://${HOST}:${REGISTRY_QUERY}/x-nmos/query/${API_VERSION}`;
+const BUS_WS_PORT = 9001;
+const POLL_MS = 5000;
+
+/* The vendored mqtt client, in the order the portal itself resolves it. The
+   page is served from the portal root two ways — server.py on a checkout, the
+   Storage-Portal nginx on :8080 — and both serve all three of these; the list
+   is what survives one of them being reorganised.  */
+const MQTT_LIB_CANDIDATES = [
+  '../../APK:FrontEnd/vendor/mqtt.min.js',
+  '../../APK:OS/vendor/mqtt.min.js',
+  '../SAMPLE and PLAY/vendor/mqtt.min.js'
+];
+
+/* What the bridge subscribes to. `SUBSCRIPTIONS` in bridge/src/element.rs,
+   verbatim — this browser takes the same two filters so the two sides of the
+   comparison are asking the bus the same question. */
+const SUBSCRIPTIONS = ['APK.audio/Discovery/+/+', 'APK.audio/System/BareMetal/#'];
+const DISCOVERY_ROOT = 'APK.audio/Discovery/';
+const BAREMETAL_ROOT = 'APK.audio/System/BareMetal/';
+
+/* An upper bound on what this page will remember. A bare-metal telemetry burst
+   is unbounded and a tab that holds every topic it ever saw is a leak dressed
+   as a feature; the counter below the table says when the cap was reached, so a
+   truncated view never renders as a complete one. */
+const MAX_TOPICS = 1500;
+
+/* The twelve families the bridge does not read. Transcribed from the module
+   header of bridge/src/element.rs together with contracts/src/topics/tree.ts —
+   there is no API that reports a subscription decision, and a page that guessed
+   this list would be describing a policy nobody wrote. */
+const UNREAD = [
+  ['APK.audio/System/Protocols/{proto}/{...path}', 'An AGENT — software this repository runs. Registering one would put apk:audio:mqtt in a plant controller’s device list beside a real oscilloscope.'],
+  ['APK.audio/System/Agents/{agent}', 'Liveness about that same software, not a thing on the bench.'],
+  ['APK.audio/System/Config/{agent}', 'An agent’s own settings. Same reason.'],
+  ['APK.audio/Gui/{...panelPath}/{field}', 'A DRAWING of a thing, which is not the thing. capturePoint’s own note in tree.ts already separates the two.'],
+  ['APK.audio/Komand/cmd · state · monitor', 'Instrument verbs in flight. The instrument is already an element by another road; the verb is traffic, not a device.'],
+  ['APK.audio/System/CapturePoints/{category}/{key}/{terminal}', 'A terminal on an element, below the granularity NMOS registers.'],
+  ['APK.audio/System/Captures/{kind}/{capture}', 'A measurement that was taken, not a thing that takes it.'],
+  ['APK.audio/System/DataMigration/{source}/{key}', 'Rows moving between stores.'],
+  ['APK.audio/System/RepositoryManager/{...path}', 'This repository, talking about itself.'],
+  ['APK.audio/System/FileBrowser/{key} · Counters/{agent} · Log/{source}/{level}', 'Housekeeping about the software.'],
+  ['APK.audio/Audio/WebRTC/{room}/{role} · MIDI/{device}/{channel}/{control}', 'Live media sessions. A session is not a registrable device.'],
+  ['APK.audio/Time/Mark · Tests/{suite}/{...path}', 'One clock tick and one test run. Neither is a box.']
+];
+
+/* leaf_meaning(), bridge/src/element.rs. A fork, carried because the bridge
+   publishes no endpoint that would answer "what would you do with this topic". */
+const LEAVES = [
+  ['status',    'source — it earns a Sender',        'live (status)',  'The element emitting. Proof it is running.'],
+  ['telemetry', 'source — it earns a Sender',        'live (status)',  'The element emitting, at rate. Same proof.'],
+  ['command',   'destination — it earns a Receiver', 'none',           'The element being addressed. A widget wrote it, so it proves nothing about whether anything is listening.'],
+  ['control',   'destination — it earns a Receiver', 'none',           'Same.'],
+  ['enable',    'destination — it earns a Receiver', 'none',           'A sticky setpoint written by a widget. It proves a panel exists, not that the element is alive.'],
+  ['config',    'undirected',                        'declared (config)', 'A declaration and nothing more. Declared is not alive.'],
+  ['anything else', 'undirected',                    'none',           'Traffic about the element, so the element exists. Evidence of nothing else. The segment is still stripped.']
+];
+
+/* --------------------------------------------------------------- escaping */
+/* Every label, topic and version below came off the wire — from a broker any
+   agent on the bench can publish to, and from a registry any node can register
+   into. It is remote text in a page that builds its DOM from template strings,
+   so it is escaped at the point of insertion without exception. */
+const esc = (text) => String(text == null ? '' : text)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+const first = (tags, key) => {
+  const value = tags && tags[key];
+  return Array.isArray(value) ? (value[0] == null ? '' : String(value[0])) : '';
+};
+const all = (tags, key) => {
+  const value = tags && tags[key];
+  return Array.isArray(value) ? value.map(String) : [];
+};
+
+/* ======================================================== element.rs, in JS
+
+   `observe_discovery` and `observe_baremetal`, transcribed. Discovery names an
+   element in exactly two segments; bare metal names it in everything above the
+   last one, and a single segment with nothing above it is a leaf with no
+   element. Returning null is the honest answer for a topic outside both roots.
+   ====================================================================== */
+function elementKey(topic) {
+  if (topic.startsWith(DISCOVERY_ROOT)) {
+    const rest = topic.slice(DISCOVERY_ROOT.length);
+    const cut = rest.indexOf('/');
+    if (cut <= 0) return null;
+    const protocol = rest.slice(0, cut);
+    const deviceId = rest.slice(cut + 1);
+    if (!protocol || !deviceId || deviceId.includes('/')) return null;
+    return { key: `Discovery/${protocol}/${deviceId}`, leaf: '', root: 'discovery' };
+  }
+  if (topic.startsWith(BAREMETAL_ROOT)) {
+    const rest = topic.slice(BAREMETAL_ROOT.length);
+    const cut = rest.lastIndexOf('/');
+    if (cut <= 0) return null;
+    return { key: `BareMetal/${rest.slice(0, cut)}`, leaf: rest.slice(cut + 1), root: 'baremetal' };
+  }
+  return null;
+}
+
+function leafMeaning(leaf) {
+  const row = LEAVES.find(entry => entry[0] === leaf);
+  return row ? { direction: row[1], evidence: row[2] } : { direction: 'undirected', evidence: 'none' };
+}
+
+/* A DISCOVERY TOPIC HAS NO LEAF, and reporting one as `undirected` would be a
+   lie by column. `APK.audio/Discovery/{protocol}/{deviceId}` is two segments and
+   both of them NAME; direction there is inferred from the record's own class
+   string against the 34 keywords in element.rs, and the record's `status` is
+   what supplies the evidence. So the leaf columns say that, rather than
+   reporting the absence of a leaf as a verdict the leaf gave. */
+function topicMeaning(parsed) {
+  if (!parsed) return null;
+  if (parsed.root === 'discovery') {
+    return { leaf: '', says: 'no leaf — direction inferred from the record\u2019s class' };
+  }
+  return { leaf: parsed.leaf, says: leafMeaning(parsed.leaf || 'anything else').direction };
+}
+
+/* ============================================================ read the wire */
+
+/* One read, four outcomes kept apart. A CORS rejection and a dead port throw
+   the same TypeError, so the no-cors retry is what tells "answered but not
+   readable" from "nothing there" — the same probe index.html uses, and for the
+   same reason: a listening socket is not a working API. */
+async function probeJson(url) {
+  try {
+    const response = await fetch(url, { cache: 'no-store' });
+    if (!response.ok) return { state: 'error', detail: `HTTP ${response.status}` };
+    return { state: 'ok', body: await response.json() };
+  } catch (err) {
+    try {
+      await fetch(url, { mode: 'no-cors', cache: 'no-store' });
+      return { state: 'partial', detail: 'answered, body not readable' };
+    } catch (err2) {
+      return { state: 'down', detail: String((err2 && err2.message) || err2) };
+    }
+  }
+}
+
+/* ------------------------------------------------------------------- state */
+
+const state = {
+  self: null,            // the bridge's /self document, or null
+  selfState: 'unknown',
+  node: {},              // collection name -> array, only where the read worked
+  nodeState: 'unknown',
+  registryNodes: null,   // array, or null when nothing was read
+  registryDevices: null,
+  registryState: 'unknown',
+  registryRegistrationState: 'unknown'
+};
+
+/* The bus, held separately: it arrives by push and survives a poll cycle. */
+const bus = {
+  status: 'idle',        // idle | loading | connecting | open | closed | error | nolib
+  detail: '',
+  url: '',
+  topics: new Map(),     // topic -> { count, last }
+  capped: false,
+  client: null
+};
+
+async function readAll() {
+  const jobs = [];
+
+  jobs.push(probeJson(`${NODE_BASE}/self`).then(result => {
+    state.selfState = result.state;
+    state.self = result.state === 'ok' ? result.body : null;
+  }));
+
+  /* THE FIVE COLLECTIONS ARE READ SEPARATELY AND KEPT SEPARATELY. A partial
+     read is not folded into a total: if `senders` answers and `receivers` does
+     not, the page shows one count and one dash, because averaging them into a
+     number is how a half-read bridge renders as a healthy one. */
+  ['devices', 'sources', 'flows', 'senders', 'receivers'].forEach(name => {
+    jobs.push(probeJson(`${NODE_BASE}/${name}`).then(result => {
+      if (result.state === 'ok' && Array.isArray(result.body)) {
+        state.node[name] = result.body;
+      } else {
+        delete state.node[name];
+      }
+      if (name === 'devices') state.nodeState = result.state;
+    }));
+  });
+
+  jobs.push(probeJson(`${QUERY_BASE}/nodes`).then(result => {
+    state.registryState = result.state;
+    state.registryNodes = result.state === 'ok' && Array.isArray(result.body) ? result.body : null;
+  }));
+  jobs.push(probeJson(`${QUERY_BASE}/devices`).then(result => {
+    state.registryDevices = result.state === 'ok' && Array.isArray(result.body) ? result.body : null;
+  }));
+  /* The Registration API is probed and never read. It answers a version list
+     and nothing else useful to a reader; what matters is that the door the
+     bridge POSTs through is open, and a closed one explains an empty registry
+     while the bridge itself looks perfectly healthy. */
+  jobs.push(probeJson(`http://${HOST}:${REGISTRY_REGISTRATION}/x-nmos/registration/`)
+    .then(result => { state.registryRegistrationState = result.state; }));
+
+  await Promise.all(jobs);
+}
+
+/* ---------------------------------------------------------------- the bus */
+
+/* The client is loaded lazily and at most once. A page that could not find the
+   library says so as a distinct state — `nolib` — rather than reporting the bus
+   as down, because those are two different faults and only one of them is about
+   the bench. */
+function loadMqttLib() {
+  if (window.mqtt) return Promise.resolve(window.mqtt);
+  return new Promise((resolve) => {
+    let index = 0;
+    const attempt = () => {
+      if (index >= MQTT_LIB_CANDIDATES.length) { resolve(null); return; }
+      const script = document.createElement('script');
+      script.src = MQTT_LIB_CANDIDATES[index++];
+      script.onload = () => resolve(window.mqtt || null);
+      script.onerror = attempt;
+      document.head.appendChild(script);
+    };
+    attempt();
+  });
+}
+
+async function connectBus() {
+  if (location.protocol === 'https:') {
+    bus.status = 'error';
+    bus.detail = 'this page is https and the broker is plain ws:// — the browser blocks it before the network';
+    return;
+  }
+  bus.status = 'loading';
+  const lib = await loadMqttLib();
+  if (!lib) {
+    bus.status = 'nolib';
+    bus.detail = 'no vendored mqtt client was reachable from this page';
+    draw();
+    return;
+  }
+
+  const host = location.hostname || HOST;
+  bus.url = `ws://${host}:${BUS_WS_PORT}`;
+  bus.status = 'connecting';
+  draw();
+
+  const client = lib.connect(bus.url, {
+    /* A READER, exactly as the bridge is. `clean` so this tab inherits no
+       session, and a client id that names the page — an anonymous id in a
+       broker log is a reader nobody can identify later. */
+    clean: true,
+    clientId: `apk-nmos-bridge-gui-${Math.random().toString(16).slice(2, 10)}`,
+    reconnectPeriod: 4000,
+    connectTimeout: 6000
+  });
+  bus.client = client;
+
+  client.on('connect', () => {
+    bus.status = 'open';
+    bus.detail = '';
+    client.subscribe(SUBSCRIPTIONS, { qos: 0 }, (err) => {
+      if (err) { bus.status = 'error'; bus.detail = String(err.message || err); }
+      draw();
+    });
+    draw();
+  });
+  client.on('error', (err) => {
+    bus.status = 'error';
+    bus.detail = String((err && err.message) || err);
+    draw();
+  });
+  client.on('close', () => {
+    if (bus.status === 'open') { bus.status = 'closed'; bus.detail = 'the connection dropped'; draw(); }
+  });
+  client.on('message', (topic, payload) => {
+    const existing = bus.topics.get(topic);
+    if (existing) {
+      existing.count += 1;
+      existing.last = Date.now();
+      existing.empty = payload.length === 0;
+      return;
+    }
+    if (bus.topics.size >= MAX_TOPICS) { bus.capped = true; return; }
+    bus.topics.set(topic, { count: 1, last: Date.now(), empty: payload.length === 0 });
+  });
+}
+
+/* ============================================================== derivations */
+
+/* The element keys the bridge is publishing, off the Devices' own tags. Read
+   from the tag rather than re-derived from the label: the label is lossy by
+   construction — `/` becomes `:` and anything outside [A-Za-z0-9._:-] becomes
+   `-` — so two different topics can produce one label, and comparing on it
+   would report a match that is not there. */
+function publishedKeys() {
+  const devices = state.node.devices;
+  if (!Array.isArray(devices)) return null;
+  return new Set(devices.map(d => first(d.tags, 'apk.audio/element-key')).filter(Boolean));
+}
+
+/* The element keys this browser has seen traffic for. Null when the bus was
+   never read, which is not the same as an empty bus. */
+function busKeys() {
+  if (bus.status !== 'open' && bus.topics.size === 0) return null;
+  const keys = new Map();          // key -> [topics]
+  bus.topics.forEach((_value, topic) => {
+    const parsed = elementKey(topic);
+    if (!parsed) return;
+    if (!keys.has(parsed.key)) keys.set(parsed.key, []);
+    keys.get(parsed.key).push(topic);
+  });
+  return keys;
+}
+
+/* Which of the bridge's own devices the registry is holding. Matched on the
+   IS-04 resource id, which both sides carry unchanged — `resource_id()` derives
+   it from the element key, so a device that re-registered under a new label is
+   still the same row. */
+function registryHeld() {
+  if (!Array.isArray(state.registryDevices)) return null;
+  const nodeId = state.self && state.self.id;
+  const held = new Set();
+  state.registryDevices.forEach(d => {
+    if (!nodeId || d.node_id === nodeId) held.add(d.id);
+  });
+  return held;
+}
+
+function registryHasOurNode() {
+  if (!Array.isArray(state.registryNodes) || !state.self) return null;
+  return state.registryNodes.some(n => n.id === state.self.id);
+}
+
+/* ================================================================= drawing */
+
+const NUM = (value) => value == null
+  ? '<div class="v none">—</div>'
+  : `<div class="v">${value}</div>`;
+
+function countCell(value, label) {
+  return `<div class="c">${NUM(value)}<div class="k">${esc(label)}</div></div>`;
+}
+
+/* ------------------------------------------------------------ column one */
+function drawBus() {
+  const WORD = {
+    idle: ['unknown', 'not started'],
+    loading: ['unknown', 'fetching the client'],
+    connecting: ['unknown', 'connecting'],
+    open: ['ok', 'subscribed'],
+    closed: ['down', 'dropped'],
+    error: ['down', 'error'],
+    nolib: ['down', 'no client']
+  }[bus.status] || ['unknown', bus.status];
+
+  const keys = busKeys();
+  const messages = [...bus.topics.values()].reduce((sum, t) => sum + t.count, 0);
+  const read = bus.status === 'open';
+
+  document.getElementById('col-bus').innerHTML = `
+    <div class="box">
+      <div class="box-head">
+        <span class="name">DataBus</span>
+        <span class="badge">MQTT</span>
+        <span class="addr">${esc(bus.url || `ws://${location.hostname || HOST}:${BUS_WS_PORT}`)}</span>
+      </div>
+      <div class="box-what">
+        The broker every agent on the bench publishes to. This browser holds the same two
+        subscriptions the bridge holds, so what is counted here is what the bridge is being handed.
+      </div>
+      <div class="lines">
+        <div class="l"><i class="dot ${WORD[0]}"></i><span class="k">this page&rsquo;s connection</span>
+          <span class="v s-${WORD[0]}">${esc(WORD[1])}</span></div>
+        ${SUBSCRIPTIONS.map(topic => `
+        <div class="l"><i class="dot ${read ? 'ok' : 'unknown'}"></i><span class="k">subscribed</span>
+          <span class="v mono">${esc(topic)}</span></div>`).join('')}
+        ${bus.detail ? `<div class="l"><i class="dot down"></i><span class="k">detail</span>
+          <span class="v s-down">${esc(bus.detail)}</span></div>` : ''}
+      </div>
+      <div class="counts">
+        ${countCell(read ? bus.topics.size : null, 'topics seen' + (bus.capped ? ' (capped)' : ''))}
+        ${countCell(read ? messages : null, 'messages')}
+        ${countCell(keys ? keys.size : null, 'elements they name')}
+        ${countCell(read ? SUBSCRIPTIONS.length : null, 'subscriptions')}
+      </div>
+      <div class="cite">Counted since this tab connected, not since the bridge did — a retained
+        topic arrives once, a telemetry stream arrives forever.</div>
+    </div>`;
+}
+
+/* ------------------------------------------------------------ column two */
+function drawCatalog() {
+  document.getElementById('col-catalog').innerHTML = `
+    <div class="box declared">
+      <div class="box-head">
+        <span class="name">the catalog</span>
+        <span class="badge warn">not readable</span>
+      </div>
+      <div class="box-what">
+        State inside the bridge process. There is no API in front of it, so this column states the
+        rules it applies and carries no count of its own — a number here would be this page
+        inventing the thing it exists to check.
+      </div>
+      <div class="rules">
+        <div><b>Two roots, twelve refused.</b> An element is hardware, or a box some hunter found.
+          It is not a process.</div>
+        <div><b>Direction is measured where it can be.</b> A <code>status</code> leaf is the element
+          emitting, so it is a sender; a <code>command</code> leaf is it being addressed, so it is a
+          receiver. Most are both, and that is the true answer rather than a hedge.</div>
+        <div><b>Inferred where it cannot.</b> A discovered instrument has no bus behaviour to read,
+          so its class string is matched against 34 keywords — and every resource classified that
+          way is stamped <code>direction-basis: inferred</code>.</div>
+        <div><b>Declared is not alive.</b> A retained <code>config</code> is a thing declaring
+          itself. Only <code>status</code> and <code>telemetry</code> make it live.</div>
+        <div><b>Stale after 90s, forgotten after 300s.</b> Three and ten missed 30-second windows —
+          the ratio <code>contracts/src/device-record.ts</code> already writes.</div>
+      </div>
+      <div class="cite">Transcribed from <code>bridge/src/element.rs</code> and
+        <code>bridge/config.ini</code>.</div>
+    </div>`;
+}
+
+/* ---------------------------------------------------------- column three */
+function drawNode() {
+  const self = state.self;
+  const lamp = state.selfState === 'ok' ? 'ok' : (state.selfState === 'partial' ? 'partial' : 'down');
+  const count = (name) => Array.isArray(state.node[name]) ? state.node[name].length : null;
+  const endpoint = self && self.api && Array.isArray(self.api.endpoints) ? self.api.endpoints[0] : null;
+
+  document.getElementById('col-node').innerHTML = `
+    <div class="box ours">
+      <div class="box-head">
+        <span class="name">APK-NMOS-Bridge</span>
+        <span class="badge ours">APK.audio</span>
+        <span class="addr">${HOST}:${NODE_PORT}</span>
+      </div>
+      <div class="box-what">
+        Its own IS-04 Node API — read-only, and the reason the registration is not a lie. A node
+        that registers an <code>href</code> and serves nothing has published an address that
+        refuses connections.
+      </div>
+      <div class="lines">
+        <div class="l"><i class="dot ${lamp}"></i><span class="k">/self</span>
+          <span class="v s-${lamp}">${state.selfState === 'ok' ? 'answered'
+            : state.selfState === 'partial' ? 'answered · opaque' : 'no answer'}</span></div>
+        <div class="l"><i class="dot ${self ? 'ok' : 'unknown'}"></i><span class="k">label</span>
+          <span class="v mono">${self ? esc(self.label) : '—'}</span></div>
+        <div class="l"><i class="dot ${self ? 'ok' : 'unknown'}"></i><span class="k">node id</span>
+          <span class="v mono">${self ? esc(self.id) : '—'}</span></div>
+        <div class="l"><i class="dot ${self ? 'ok' : 'unknown'}"></i><span class="k">registered href</span>
+          <span class="v mono">${self ? esc(self.href) : '—'}</span></div>
+        <div class="l"><i class="dot ${endpoint ? 'ok' : 'unknown'}"></i><span class="k">api endpoint</span>
+          <span class="v mono">${endpoint ? esc(`${endpoint.protocol}://${endpoint.host}:${endpoint.port}`) : '—'}</span></div>
+        <div class="l"><i class="dot ${self ? 'ok' : 'unknown'}"></i><span class="k">resource version</span>
+          <span class="v mono">${self ? esc(self.version) : '—'}</span></div>
+      </div>
+      <div class="counts">
+        ${countCell(count('devices'), 'devices')}
+        ${countCell(count('senders'), 'senders')}
+        ${countCell(count('receivers'), 'receivers')}
+        ${countCell(count('sources'), 'sources')}
+      </div>
+      <div class="cite">${self && self.href && self.href.indexOf('nmos-bridge') !== -1
+        ? 'The <code>href</code> names the container, not loopback: that is the address the AMWA '
+          + 'testing tool resolves on this stack&rsquo;s own network. A person on the host reaches '
+          + 'the same API through the published port.'
+        : 'The <code>href</code> is what a controller following the registry will actually dial.'}</div>
+    </div>`;
+}
+
+/* ----------------------------------------------------------- column four */
+function drawRegistry() {
+  const lamp = state.registryState === 'ok' ? 'ok'
+    : state.registryState === 'partial' ? 'partial' : 'down';
+  const held = registryHeld();
+  const hasNode = registryHasOurNode();
+  const regLamp = state.registryRegistrationState === 'ok' ? 'ok'
+    : state.registryRegistrationState === 'partial' ? 'partial' : 'down';
+
+  document.getElementById('col-registry').innerHTML = `
+    <div class="box core">
+      <div class="box-head">
+        <span class="name">NMOS-Registry</span>
+        <span class="badge">NMOS furniture</span>
+        <span class="addr">${HOST}:${REGISTRY_REGISTRATION} / :${REGISTRY_QUERY}</span>
+      </div>
+      <div class="box-what">
+        Where the bridge POSTs itself in and where a controller reads it back. The lease is 12
+        seconds and the bridge renews every 2 — a node that misses it is garbage-collected together
+        with every resource underneath it.
+      </div>
+      <div class="lines">
+        <div class="l"><i class="dot ${regLamp}"></i><span class="k">registration api :${REGISTRY_REGISTRATION}</span>
+          <span class="v s-${regLamp}">${state.registryRegistrationState === 'ok' ? 'open'
+            : state.registryRegistrationState === 'partial' ? 'answered · opaque' : 'no answer'}</span></div>
+        <div class="l"><i class="dot ${lamp}"></i><span class="k">query api :${REGISTRY_QUERY}</span>
+          <span class="v s-${lamp}">${state.registryState === 'ok' ? 'answered'
+            : state.registryState === 'partial' ? 'answered · opaque' : 'no answer'}</span></div>
+        <div class="l"><i class="dot ${hasNode === null ? 'unknown' : hasNode ? 'ok' : 'offline'}"></i>
+          <span class="k">our node&rsquo;s lease</span>
+          <span class="v ${hasNode === null ? 's-unknown' : hasNode ? 's-ok' : 's-offline'}">${
+            hasNode === null ? 'not read' : hasNode ? 'held' : 'NOT HELD'}</span></div>
+      </div>
+      <div class="counts">
+        ${countCell(Array.isArray(state.registryNodes) ? state.registryNodes.length : null, 'nodes in the register')}
+        ${countCell(held ? held.size : null, 'our devices held')}
+      </div>
+      <div class="cite">Counted for this node id alone. The register also holds the mock node and
+        the test registry, which are the specification&rsquo;s furniture and not ours.</div>
+    </div>`;
+}
+
+/* ------------------------------------------------------------- the arrows */
+/* Each gutter carries the loss across it, and "—" where one side was not read.
+   A gap that cannot be computed must not render as zero. */
+/* `null` is NOT zero here, and the chip has to say so in colour as well as in
+   words: `none lost` is a measurement that came out at zero, `— not read` is a
+   measurement that could not be made, and only the first is a fact about the
+   bench. Amber for the second, agreeing with the `down-panel warn` that
+   `drawGaps` renders for the same condition. See the gap-chip ruling in the
+   stylesheet. PLAN-915.02. */
+function gapBadge(lost) {
+  if (lost === null) return '<span class="gap none">— not read</span>';
+  if (lost === 0) return '<span class="gap clean">none lost</span>';
+  return `<span class="gap lost">${lost} lost</span>`;
+}
+
+function drawArrows() {
+  const published = publishedKeys();
+  const onBus = busKeys();
+  const held = registryHeld();
+  const devices = state.node.devices;
+
+  const busLost = (published && onBus)
+    ? [...onBus.keys()].filter(key => !published.has(key)).length : null;
+  const registryLost = (held && Array.isArray(devices))
+    ? devices.filter(d => !held.has(d.id)).length : null;
+
+  document.getElementById('gut-1').innerHTML =
+    `<span class="arrow">&#9654;</span>${gapBadge(busLost)}`;
+  document.getElementById('gut-2').innerHTML = '<span class="arrow">&#9654;</span>';
+  document.getElementById('gut-3').innerHTML =
+    `<span class="arrow">&#9654;</span>${gapBadge(registryLost)}`;
+}
+
+/* ---------------------------------------------------------------- the gaps */
+function drawGaps() {
+  const host = document.getElementById('gaps');
+  const published = publishedKeys();
+  const onBus = busKeys();
+  const held = registryHeld();
+  const devices = state.node.devices;
+  const panels = [];
+
+  /* GAP ONE: on the bus, not on the Node API. */
+  if (!published || !onBus) {
+    panels.push(`
+      <div class="down-panel warn">
+        <strong>Bus &rarr; bridge: not comparable.</strong>
+        <p>${!onBus
+          ? 'Nothing has been read off the broker in this tab, so there is no bus side to compare.'
+          : 'The bridge&rsquo;s device list was not read, so there is no bridge side to compare.'}
+           This is an absent measurement, not an empty result.</p>
+      </div>`);
+  } else {
+    const missing = [...onBus.entries()].filter(([key]) => !published.has(key));
+    if (missing.length) {
+      panels.push(`
+        <div class="down-panel">
+          <strong>${missing.length} element${missing.length === 1 ? '' : 's'} on the bus that the
+            bridge is not publishing.</strong>
+          <p>This browser saw traffic naming ${missing.length === 1 ? 'this key' : 'these keys'} and
+             no Device on <code>${HOST}:${NODE_PORT}</code> carries
+             <code>apk.audio/element-key</code> for ${missing.length === 1 ? 'it' : 'them'}. There
+             are three causes and they are not the same fault:</p>
+          <ul>
+            <li><b>Not folded yet</b> &mdash; the topic arrived seconds ago. It will appear on the
+                next cycle.</li>
+            <li><b>Refused</b> &mdash; the last segment names no element, or the topic names a root
+                with nothing under it. The leaf vocabulary on the Bus view says which.</li>
+            <li><b>Forgotten</b> &mdash; <code>Catalog::sweep</code> drops an element that has been
+                live and has not been seen for <code>forget_after_seconds</code> (300&nbsp;s). A
+                <b>retained</b> record whose <code>status</code> says <code>identified</code> counts
+                as a sighting exactly once, on the delivery the broker makes at connect, and nothing
+                republishes it &mdash; so it is registered, then deregistered five minutes later,
+                and the retained topic stays on the bus the whole time. That is the shape below when
+                the same protocol has many rows and none of them is published.</li>
+          </ul>
+          <ul>${missing.map(([key, topics]) => `
+            <li><code>${esc(key)}</code> &mdash; ${topics.length} topic${topics.length === 1 ? '' : 's'},
+                first <code>${esc(topics[0])}</code></li>`).join('')}</ul>
+        </div>`);
+    }
+  }
+
+  /* GAP TWO: on the Node API, not in the registry. */
+  if (!held || !Array.isArray(devices)) {
+    panels.push(`
+      <div class="down-panel warn">
+        <strong>Bridge &rarr; registry: not comparable.</strong>
+        <p>${!Array.isArray(devices)
+          ? 'The bridge&rsquo;s device list was not read.'
+          : 'The Query API on ' + HOST + ':' + REGISTRY_QUERY + ' was not read.'}
+           Nothing can be said about what the registry is holding.</p>
+      </div>`);
+  } else {
+    const missing = devices.filter(d => !held.has(d.id));
+    if (missing.length) {
+      panels.push(`
+        <div class="down-panel">
+          <strong>${missing.length} device${missing.length === 1 ? '' : 's'} the bridge is serving
+            that the registry is not holding.</strong>
+          <p>The bridge answers for ${devices.length} and the register has ${held.size} under this
+             node id. Registration is parent-first and each resource is POSTed on its own, so a
+             registry that refused one, or garbage-collected it after a missed lease, leaves exactly
+             this shape &mdash; a Node API that is complete and a register that is not.</p>
+          <ul>${missing.map(d => `
+            <li><code>${esc(d.label)}</code> &mdash; <span class="mono">${esc(d.id)}</span></li>`).join('')}</ul>
+          <pre>docker logs APK-NMOS-Bridge --tail 80</pre>
+        </div>`);
+    }
+  }
+
+  if (!panels.length) {
+    panels.push(`
+      <div class="box" style="padding:14px 16px">
+        <strong style="color:var(--good)">Nothing was lost between any two links that were read.</strong>
+        <div class="box-what" style="padding:8px 0 0">
+          Every element this tab saw named on the bus has a Device on the bridge, and every Device
+          the bridge serves is in the register under its node id.
+        </div>
+      </div>`);
+  }
+  host.innerHTML = panels.join('');
+}
+
+/* --------------------------------------------------------------- elements */
+
+let elementFilter = 'all';
+
+const FILTERS = [
+  ['all',       'All'],
+  ['live',      'Seen live'],
+  ['declared',  'Declared only'],
+  ['inferred',  'Direction inferred'],
+  ['unheld',    'Not in the registry']
+];
+
+function drawElementFilters() {
+  document.getElementById('element-filters').innerHTML = FILTERS.map(([id, label]) =>
+    `<button data-filter="${id}" class="${elementFilter === id ? 'active' : ''}">${esc(label)}</button>`
+  ).join('');
+  document.querySelectorAll('#element-filters button').forEach(button => {
+    button.onclick = () => { elementFilter = button.dataset.filter; drawElements(); drawElementFilters(); };
+  });
+}
+
+/* The endpoint claim, per element. Read off the sender and the receiver rather
+   than off the device: `endpoint-basis` differs between the two on purpose — a
+   probe that has only ever emitted is `observed` outbound and `declared`
+   inbound, which is the true statement about each. */
+function endpointClaims(key) {
+  const find = (name) => (state.node[name] || []).find(
+    r => first(r.tags, 'apk.audio/element-key') === key);
+  const sender = find('senders');
+  const receiver = find('receivers');
+  return {
+    sender: sender ? first(sender.tags, 'apk.audio/endpoint-basis') : null,
+    receiver: receiver ? first(receiver.tags, 'apk.audio/endpoint-basis') : null
+  };
+}
+
+function claimBadge(word) {
+  if (!word) return '<span class="badge">absent</span>';
+  return word === 'observed'
+    ? '<span class="badge good">observed</span>'
+    : '<span class="badge warn">declared</span>';
+}
+
+function drawElements() {
+  const body = document.getElementById('element-rows');
+  const devices = state.node.devices;
+  if (!Array.isArray(devices)) {
+    body.innerHTML = `<tr><td colspan="9" class="empty">
+      <span class="s-down">${HOST}:${NODE_PORT} was not read.</span> Nothing is listed, and that is
+      not an empty bridge &mdash; no answer was obtained, so nothing can be said about what it
+      publishes.</td></tr>`;
+    return;
+  }
+  const held = registryHeld();
+
+  const rows = devices.map(device => {
+    const tags = device.tags || {};
+    const key = first(tags, 'apk.audio/element-key');
+    const origin = first(tags, 'apk.audio/origin');
+    const direction = first(tags, 'apk.audio/direction');
+    const basis = first(tags, 'apk.audio/direction-basis');
+    const evidence = first(tags, 'apk.audio/evidence');
+    const topics = all(tags, 'apk.audio/bus-topic');
+    const claims = endpointClaims(key);
+    const inRegistry = held ? held.has(device.id) : null;
+    const live = evidence === 'status';
+
+    return { device, key, origin, direction, basis, evidence, topics, claims, inRegistry, live };
+  }).filter(row => {
+    switch (elementFilter) {
+      case 'live': return row.live;
+      case 'declared': return !row.live;
+      case 'inferred': return row.basis === 'inferred';
+      case 'unheld': return row.inRegistry === false;
+      default: return true;
+    }
+  });
+
+  if (!rows.length) {
+    body.innerHTML = `<tr><td colspan="9" class="empty">No element matches this filter.
+      ${devices.length} device${devices.length === 1 ? ' is' : 's are'} published.</td></tr>`;
+    return;
+  }
+
+  body.innerHTML = rows.map(row => `
+    <tr>
+      <td><i class="dot ${row.live ? 'live' : 'declared'}"></i></td>
+      <td>
+        <a href="${esc(`${NODE_BASE}/devices/${row.device.id}`)}" target="_blank" rel="noopener"
+           style="color:var(--white);font-weight:600;text-decoration:none">${esc(row.device.label)}</a>
+        <span class="topic">${esc(row.device.description || '')}</span>
+      </td>
+      <td class="mono">${esc(row.origin || '—')}</td>
+      <td>${esc(row.direction || '—')}</td>
+      <td>${row.basis === 'inferred'
+            ? '<span class="badge warn">inferred</span>'
+            : `<span class="badge good">${esc(row.basis || '—')}</span>`}</td>
+      <td class="${row.live ? 's-live' : 's-declared'}">${esc(row.evidence || '—')}</td>
+      <td>out ${claimBadge(row.claims.sender)}<br>in&nbsp; ${claimBadge(row.claims.receiver)}</td>
+      <td class="${row.inRegistry === null ? 's-unknown' : row.inRegistry ? 's-ok' : 's-offline'}">${
+        row.inRegistry === null ? 'not read' : row.inRegistry ? 'held' : 'ABSENT'}</td>
+      <td>${row.topics.length
+            ? row.topics.map(t => `<span class="topic">${esc(t)}</span>`).join('')
+            : '<span class="topic">—</span>'}</td>
+    </tr>`).join('');
+}
+
+/* -------------------------------------------------------------- the bus view */
+
+function drawBusView() {
+  const host = document.getElementById('bus-state');
+  if (bus.status !== 'open') {
+    const why = {
+      idle: 'The client has not been started yet.',
+      loading: 'Fetching the vendored MQTT client.',
+      connecting: `Connecting to <code>${esc(bus.url)}</code>.`,
+      closed: 'The connection dropped and the client is retrying.',
+      error: 'The connection failed.',
+      nolib: 'No vendored MQTT client could be loaded from this page.'
+    }[bus.status] || 'Not connected.';
+    host.innerHTML = `
+      <div class="down-panel ${bus.status === 'error' || bus.status === 'nolib' ? '' : 'warn'}">
+        <strong>This tab is not reading the bus.</strong>
+        <p>${why} ${bus.detail ? esc(bus.detail) : ''}</p>
+        <p>The bridge&rsquo;s own connection is a different one and is not measured from here &mdash;
+           what the Node API publishes is the evidence that it is reading the bus. The table below
+           is this browser&rsquo;s subscription and nothing else.</p>
+        <pre>docker compose -f 'APK:DOCKERS/Server:Broker:MQTT/Docker/docker-compose.yml' up -d</pre>
+      </div>`;
+  } else {
+    host.innerHTML = `
+      <div class="box" style="padding:12px 14px;margin-bottom:14px">
+        <strong style="color:var(--good)">Subscribed to <code>${esc(bus.url)}</code></strong>
+        <div class="box-what" style="padding:6px 0 0">
+          ${bus.topics.size} topic${bus.topics.size === 1 ? '' : 's'} seen since this tab connected.
+          ${bus.capped ? `<span class="s-declared">The ${MAX_TOPICS}-topic cap was reached — this
+            table is a sample, not the whole bus.</span>` : ''}
+        </div>
+      </div>`;
+  }
+
+  const published = publishedKeys();
+  const rows = [...bus.topics.entries()]
+    .map(([topic, seen]) => ({ topic, seen, parsed: elementKey(topic) }))
+    .sort((a, b) => b.seen.last - a.seen.last);
+
+  const body = document.getElementById('bus-rows');
+  if (!rows.length) {
+    body.innerHTML = `<tr><td colspan="8" class="empty">${
+      bus.status === 'open'
+        ? 'Subscribed, and nothing has arrived yet. Every message on these two roots is retained, so a quiet bus with things on it delivers on connect — this really is silence.'
+        : 'Nothing was read.'}</td></tr>`;
+    return;
+  }
+
+  body.innerHTML = rows.map(({ topic, seen, parsed }) => {
+    const meaning = topicMeaning(parsed);
+    const isPublished = (parsed && published) ? published.has(parsed.key) : null;
+    const age = Math.max(0, Math.round((Date.now() - seen.last) / 1000));
+    return `
+      <tr>
+        <td><i class="dot ${parsed ? (isPublished ? 'ok' : 'declared') : ''}"></i></td>
+        <td class="mono">${esc(topic)}${seen.empty
+          ? ' <span class="badge warn">cleared</span>' : ''}</td>
+        <td class="mono">${parsed ? esc(parsed.key) : '<span class="moot">names no element</span>'}</td>
+        <td class="mono">${meaning && meaning.leaf ? esc(meaning.leaf) : '—'}</td>
+        <td class="${meaning && !meaning.leaf ? 'moot' : ''}">${meaning ? esc(meaning.says) : '—'}</td>
+        <td class="mono">${seen.count}</td>
+        <td class="mono">${age}s ago</td>
+        <td class="${isPublished === null ? 's-unknown' : isPublished ? 's-ok' : 's-offline'}">${
+          isPublished === null ? 'not read' : isPublished ? 'yes' : 'no'}</td>
+      </tr>`;
+  }).join('');
+}
+
+function drawStatic() {
+  document.getElementById('unread-rows').innerHTML = UNREAD.map(([family, why]) => `
+    <tr><td class="mono">${esc(family)}</td><td>${esc(why)}</td></tr>`).join('');
+  document.getElementById('leaf-rows').innerHTML = LEAVES.map(([leaf, direction, evidence, why]) => `
+    <tr>
+      <td class="mono">${esc(leaf)}</td>
+      <td>${esc(direction)}</td>
+      <td class="${evidence.startsWith('live') ? 's-live' : evidence.startsWith('declared') ? 's-declared' : 'moot'}">${esc(evidence)}</td>
+      <td>${esc(why)}</td>
+    </tr>`).join('');
+}
+
+/* ------------------------------------------------------------- the context */
+/* Three different faults, three different panels. A reader must not have to
+   guess which one they are looking at. */
+function drawContext() {
+  const host = document.getElementById('context');
+
+  if (location.protocol === 'https:') {
+    host.innerHTML = `
+      <div class="down-panel">
+        <strong>This page is served over HTTPS, and every address here is plain HTTP or ws:// on
+          the bench.</strong>
+        <p>The browser blocks those reads as mixed content before they reach the network, so every
+           lamp below will say <em>no answer</em> whatever the bridge is doing. That is a fact about
+           this page&rsquo;s origin, not about the service.</p>
+        <p>Open it from the local portal instead &mdash; the shell on <code>127.0.0.1:8080</code> or
+           a checkout&rsquo;s <code>server.py</code>.</p>
+      </div>`;
+    return;
+  }
+
+  if (state.selfState === 'ok') { host.innerHTML = ''; return; }
+  if (state.selfState === 'unknown') { host.innerHTML = ''; return; }
+
+  host.innerHTML = `
+    <div class="down-panel">
+      <strong>The bridge did not answer on <code>${HOST}:${NODE_PORT}</code>.</strong>
+      <p>Its Node API is the only read that says what it is publishing, so nothing below is a
+         statement about the bus &mdash; it is the absence of one.</p>
+      <pre>docker compose -f 'APK:DOCKERS/Server:Discovery:NMOS/Docker/docker-compose.yml' up -d --build
+docker logs APK-NMOS-Bridge --tail 80</pre>
+      <p><code>--build</code>, every time: nothing in that stack is bind-mounted, so a config edit
+         does not reach a running container until the image is rebuilt.</p>
+      <p>A bridge that is up and cannot reach the broker looks exactly like this from the outside
+         only in its counts &mdash; it answers <code>/self</code> and serves an empty device list.
+         <code>Connection refused (os error 111)</code> in those logs is the broker address, not
+         the registry.</p>
+    </div>`;
+}
+
+function drawStamp() {
+  const parts = [];
+  const devices = state.node.devices;
+  parts.push(Array.isArray(devices) ? `${devices.length} published` : 'bridge unread');
+  const held = registryHeld();
+  parts.push(held ? `${held.size} registered` : 'registry unread');
+  parts.push(bus.status === 'open' ? `${bus.topics.size} topics` : 'bus unread');
+  document.getElementById('stamp').textContent =
+    `${parts.join(' · ')} · ${new Date().toLocaleTimeString()}`;
+}
+
+function draw() {
+  drawContext();
+  drawBus();
+  drawCatalog();
+  drawNode();
+  drawRegistry();
+  drawArrows();
+  drawGaps();
+  drawElements();
+  drawBusView();
+  drawStamp();
+}
+
+/* ------------------------------------------------------------------ shell */
+
+/* The view is in the address, so a window opened at `#/elements` opens on the
+   elements — the same arrangement index.html and the Scanalyzer displays use. */
+const VIEWS = ['bridge', 'elements', 'bus'];
+
+function showView(name) {
+  const view = VIEWS.includes(name) ? name : 'bridge';
+  VIEWS.forEach(id => {
+    document.getElementById(`view-${id}`).classList.toggle('active', id === view);
+  });
+  document.querySelectorAll('.views button').forEach(button => {
+    button.classList.toggle('active', button.dataset.view === view);
+  });
+}
+
+function viewFromHash() {
+  return String(location.hash || '').replace(/^#\/?/, '');
+}
+
+document.querySelectorAll('.views button').forEach(button => {
+  button.onclick = () => { location.hash = `#/${button.dataset.view}`; };
+});
+window.addEventListener('hashchange', () => showView(viewFromHash()));
+
+async function cycle() {
+  await readAll();
+  draw();
+}
+
+document.getElementById('refresh').onclick = cycle;
+
+showView(viewFromHash());
+drawStatic();
+drawElementFilters();
+draw();
+cycle();
+connectBus();
+setInterval(() => { if (document.getElementById('live').checked) cycle(); }, POLL_MS);
+</script>
+</body>
+</html>

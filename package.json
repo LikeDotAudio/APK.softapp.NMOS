@@ -1,0 +1,26 @@
+{
+  "name": "nmos-broadcast-suite",
+  "version": "1.0.0",
+  "description": "Modular TypeScript NMOS IS-04/IS-05/IS-07 Broadcast & IP Routing Suite",
+  "main": "dist/app.js",
+  "type": "module",
+  "scripts": {
+    "build": "tsc",
+    "watch": "tsc --watch"
+  },
+  "keywords": [
+    "nmos",
+    "is-04",
+    "is-05",
+    "is-07",
+    "broadcast",
+    "audio",
+    "st2110",
+    "typescript"
+  ],
+  "author": "Anthony Kuzub",
+  "license": "MIT",
+  "devDependencies": {
+    "typescript": "^5.7.3"
+  }
+}

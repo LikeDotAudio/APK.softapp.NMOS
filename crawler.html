@@ -1,0 +1,1836 @@
+<!DOCTYPE html>
+<!--
+  THE NMOS CRAWLER — EVERY x-nmos SURFACE ON THE BENCH, WALKED AND COLLATED.
+
+  Owns: pointing at a host, asking every candidate port for `/x-nmos/`, and
+  walking whatever answers all the way down to the resources — then putting the
+  resources from every port that answered into ONE set of lists. It is the third
+  NMOS surface in this shell and the three do not overlap:
+
+    APK:Softapps/NMOS/index.html   the SERVER — five containers, ten ports, up or down
+    APK:OS/Registry/               what the REGISTER holds — read from :3211 alone
+    this file                      what is THERE — every port asked, everything found
+
+  THE TREE IS DISCOVERED, NEVER DECLARED, AND THAT IS THE WHOLE POINT. An NMOS
+  API describes itself: `/x-nmos/` answers `["node/"]`, `/x-nmos/node/` answers
+  its version list, a version answers its resource list. So the crawl is a walk
+  of those arrays and nothing here holds a list of what it expects to find. The
+  seed port list below is the ONLY transcription from
+  `APK:DOCKERS/Server:Discovery:NMOS/Docker/docker-compose.yml`, and a port that is not
+  on it can be typed into the header — an address is a question, not a claim.
+
+  TWO ARRAY SHAPES, AND CONFUSING THEM IS AN UNBOUNDED CRAWL. An index answers
+  an array of path fragments (`"devices/"`); a collection answers an array of
+  resource objects. IS-05 `single/senders/` answers a third: an array of bare
+  UUIDs, one per sender, each a folder of its own. Recursing that walks 42
+  senders x 4 documents on this bench alone, so it is COUNTED and not entered
+  unless `deep` is ticked. The request budget in the header is the backstop.
+
+  ONE VERSION IS COLLATED, ALL VERSIONS ARE PROBED. v1.0 through v1.3 of an API
+  serve the same resources, so collating every version would report this bench
+  at four times its size. Every version is touched — that is the surface map on
+  the TEST POINTS view — and only the highest is read for resources.
+
+  THE CHILD'S POINTER WINS, exactly as `APK:OS/Registry/nmos-read/nmos-read.js`
+  argues at length: a Device's `senders` array and a Sender's `device_id` are
+  supposed to agree and on this bench they do not, because the bridge registers
+  devices with empty arrays. The array is folded in afterwards, never trusted first.
+
+  PAGING IS NOT OPTIONAL. `rel="prev"` walks toward older entries under the
+  default `paging.order=update`; `rel="next"` walks toward entries that do not
+  exist yet. Server:Discovery:NMOS/paging_audit.py measured that. An unpaged
+  read of the Query API is ten rows wearing a 200.
+
+  THE TESTING VIEW IS THE AMWA TOOL'S OWN CATALOGUE, NOT A COPY OF IT. The tool
+  on :5000 publishes `hidden_specs` and `hidden_tests` in its landing page and
+  answers `Access-Control-Allow-Origin: *`, so the suites, their specifications
+  and every test method are read from the tool itself. What IS written down here
+  is which container answers each api_key on this bench — a device under test is
+  reached by SERVICE NAME on the compose network (`nmos-registry:10641`), never
+  by the 127.0.0.1 address this browser uses, because the runner is inside it.
+
+  ONE COLOUR AND ONE MARK PER KIND, EVERYWHERE. A resource kind carries its
+  icon and its tint from `LISTS` into the rail count, the card edge, the vital
+  tile, the sub-head in the tree and the row itself — so the colour is a fact
+  about what the thing IS, never about which panel it happens to be drawn in.
+  Add a kind by adding it to `LISTS`; a collection with no entry there gets
+  `EXTRA_ICON` or a question mark, and the question mark is the honest drawing
+  of "served, and not understood here" rather than a gap to be filled in.
+  Format, transport and direction are tinted for the same reason: they are what
+  a sender IS, and grey rendered them as furniture. `undirected` is a third
+  direction and is drawn as one — colouring it as a receiver was a lie.
+
+  THE MAP IS THE SAME COLLATION, LAID OUT — NOT A SECOND READ. The map view
+  draws `state` and nothing else: port, node, device, and the four child lists
+  of one device, in four bands left to right. It adds no request. Two things
+  about it are load-bearing. Bands are HTML and the edges between them are one
+  absolutely-positioned SVG measured off `getBoundingClientRect`, so the boxes
+  wrap and reflow like text and the curves follow — but a hidden view measures
+  as zero, which is why the edges are drawn when the tab is SHOWN and again on
+  resize, never only at paint. And one device's children are drawn at a time:
+  this bench answers 101 devices and ~800 resources, and everything at once is
+  a hairball that says less than the list it came from.
+
+  NOTHING IS CACHED AND A DASH IS NOT A ZERO. A port that did not answer says so
+  and names the address it asked. An empty bench and an unreachable one render
+  identically as an empty list, and only one of them is a fact.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>🕸️ NMOS Crawler</title>
+<style>
+  /* THE THREE TONES ARE NOT THIS PAGE'S TO PICK. `--good`, `--warn` and `--bad`
+     are the hexes of `APK:DOCKERS/APK:BareMetal/SRC/contracts/tokens/state.json`, hex
+     for hex, and every rgba below is that same hex written out. TWO SENTENCES,
+     and both hold: this is a standards browser rather than a renderer of this
+     bench's liveness, which is why it owes the token no word list and is not a
+     COPY; and its three tones ARE the token's, which is now CHECKED. It is
+     ruled PALETTE_IS_TOKEN in `check_state_words.py`, so a run asserts all
+     three hexes and refuses any fourth colour within 17 dE of one. It used to
+     be ruled PALETTE_NOT_STATE, where nothing looked -- and it shipped a fourth
+     green (`#3fb950`, 10.35 dE from the token's) in three spellings under that
+     ruling, which is what a believed ruling costs. PLAN-627.01 repaired the
+     green; PLAN-916.01 made the promise below enforceable.
+     Change these only when the token changes -- the lane now says so too. */
+  :root {
+    --bg: #0d1117; --panel: #161b22; --sunk: #0b0f14; --line: #30363d;
+    --ink: #c9d1d9; --dim: #8b949e; --white: #ffffff;
+    --accent: #58a6ff; --good: #2ea043; --warn: #d29922; --bad: #f85149;
+    --ours: #f0883e; --wire: #a371f7;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    background: var(--bg); color: var(--ink); margin: 0;
+    font: 13px/1.5 ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  }
+  code, .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  /* ------------------------------------------------------------- toolbar */
+  header {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+    padding: 10px 16px; background: var(--panel);
+    border-bottom: 1px solid var(--line); position: sticky; top: 0; z-index: 6;
+  }
+  header h1 { font-size: 15px; margin: 0; color: var(--white); font-weight: 700; }
+  header .sub { color: var(--dim); font-size: 12px; }
+  header .spacer { flex: 1; }
+  .views { display: flex; gap: 2px; }
+  .views button {
+    background: var(--sunk); color: var(--dim); border: 1px solid var(--line);
+    padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 12px;
+    font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
+  }
+  .views button.active { color: var(--white); border-color: var(--accent); background: #1c2938; }
+  .tool {
+    background: var(--sunk); color: var(--ink); border: 1px solid var(--line);
+    padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px;
+  }
+  .tool:hover { border-color: var(--accent); }
+  .tool.go { border-color: var(--accent); color: var(--white); font-weight: 700; }
+  .tool[disabled] { opacity: .45; cursor: default; }
+  input.field, select.field {
+    background: var(--sunk); color: var(--ink); border: 1px solid var(--line);
+    border-radius: 6px; padding: 4px 8px; font-size: 12px;
+    font-family: ui-monospace, monospace;
+  }
+  input.field:focus, select.field:focus { outline: none; border-color: var(--accent); }
+  label.opt { color: var(--dim); font-size: 12px; display: flex; align-items: center; gap: 5px; cursor: pointer; }
+  .stamp { color: var(--dim); font-size: 12px; }
+
+  main { padding: 16px; max-width: 1560px; margin: 0 auto; }
+  .view { display: none; }
+  .view.active { display: block; }
+  h2 {
+    font-size: 12px; text-transform: uppercase; letter-spacing: .08em;
+    color: var(--dim); margin: 24px 0 10px; font-weight: 700;
+  }
+  h2:first-child { margin-top: 0; }
+  p.note { color: var(--dim); margin: 0 0 14px; max-width: 96ch; }
+  p.note code { color: #79c0ff; }
+
+  /* ------------------------------------------------ the list of lists */
+  /* The rail IS the list of lists: one row per collated list, its count beside
+     it. The panels below are those same lists opened out. A count of zero is
+     drawn grey and a list never read at all is drawn as a dash. */
+  .split { display: grid; grid-template-columns: 232px 1fr; gap: 18px; align-items: start; }
+  .rail { position: sticky; top: 62px; }
+  .rail-head {
+    font-size: 10px; text-transform: uppercase; letter-spacing: .09em;
+    color: var(--dim); font-weight: 700; padding: 0 0 6px;
+    border-bottom: 1px solid var(--line); margin-bottom: 6px;
+  }
+  .rail a {
+    display: grid; grid-template-columns: 20px 1fr auto; gap: 8px; align-items: center;
+    padding: 5px 8px; border-radius: 6px; color: var(--ink);
+    text-decoration: none; font-size: 12px;
+  }
+  .rail a:hover { background: var(--panel); }
+  .rail a .n { color: var(--tint, var(--white)); font-weight: 700; font-family: ui-monospace, monospace; }
+  .rail a .n.zero { color: var(--dim); font-weight: 400; }
+  .rail a .n.none { color: var(--line); }
+
+  .list {
+    background: var(--panel); border: 1px solid var(--line);
+    border-radius: 10px; margin-bottom: 14px; overflow: hidden;
+  }
+  .list.ours { border-color: var(--ours); }
+  /* Each list carries its own colour on its edge, its title and its count, so a
+     screenshot of one card still says which list it is. */
+  .list { border-left: 3px solid var(--tint, var(--line)); }
+  .list-head .title .tint { color: var(--tint, var(--white)); }
+  .list-head {
+    display: grid; grid-template-columns: 22px 1fr auto; gap: 9px; align-items: center;
+    padding: 9px 12px; cursor: pointer; user-select: none;
+  }
+  .list-head:hover { background: #1c2330; }
+  .list-head .title { color: var(--white); font-weight: 700; font-size: 13px; }
+  .list-head .title small { color: var(--dim); font-weight: 400; margin-left: 8px; font-size: 11px; }
+  .list-head .count {
+    font-family: ui-monospace, monospace; font-size: 12px; color: var(--white);
+    background: var(--sunk); border: 1px solid var(--line);
+    border-radius: 20px; padding: 1px 9px;
+  }
+  .list-head .count { color: var(--tint, var(--white)); border-color: var(--tint, var(--line)); }
+  .list-head .count.zero { color: var(--dim); border-color: var(--line); }
+  .list-body { border-top: 1px solid var(--line); }
+  .list.shut .list-body { display: none; }
+  .list.shut .chev { transform: rotate(-90deg); }
+  .chev { color: var(--dim); transition: transform .12s; display: inline-block; text-align: center; }
+
+  /* A row in a list. The nested lists indent rather than nest a new card:
+     four levels of rounded box is a drawing of boxes, not of a bench. */
+  .row {
+    display: grid; grid-template-columns: 10px 1fr; gap: 9px;
+    padding: 6px 12px; border-bottom: 1px solid rgba(48,54,61,.5); font-size: 12px;
+  }
+  .row:last-child { border-bottom: 0; }
+  .row:hover { background: rgba(88,166,255,.045); }
+  .row .label { color: var(--ink); }
+  .row .meta { color: var(--dim); font-size: 11px; margin-top: 1px; }
+  .row .meta code { color: #79c0ff; }
+  .row .id { font-family: ui-monospace, monospace; color: #79c0ff; font-size: 11px; }
+  .row.head { background: var(--sunk); color: var(--dim); }
+  .kids { padding-left: 22px; border-left: 1px solid var(--line); margin-left: 16px; }
+  .kids .sub-head {
+    font-size: 10px; text-transform: uppercase; letter-spacing: .07em;
+    color: var(--dim); padding: 6px 12px 2px; font-weight: 700;
+  }
+  .empty { padding: 10px 12px; color: var(--dim); font-style: italic; }
+
+  .tag {
+    display: inline-block; font-size: 10px; letter-spacing: .04em;
+    padding: 1px 5px; border-radius: 4px; border: 1px solid var(--line);
+    color: var(--dim); margin-left: 6px; white-space: nowrap;
+  }
+  .tag.ours { color: var(--ours); border-color: var(--ours); }
+  .tag.send { color: var(--good); border-color: rgba(46,160,67,.5); }
+  .tag.recv { color: var(--wire); border-color: rgba(163,113,247,.5); }
+  .tag.undir { color: var(--dim); border-color: var(--line); }
+  .tag.dup  { color: var(--accent); border-color: rgba(88,166,255,.5); }
+  .tag.orph { color: var(--warn); border-color: rgba(210,153,34,.5); }
+  .tag.cls  { color: var(--accent); border-color: rgba(88,166,255,.35); }
+
+  /* Format and transport are the two facts that tell a reader what a sender
+     actually is, and grey renders them as furniture. They get the colour. */
+  .tag.fmt-audio { color: #7ee787; border-color: rgba(126,231,135,.45); }
+  .tag.fmt-video { color: #79c0ff; border-color: rgba(121,192,255,.45); }
+  .tag.fmt-data  { color: #d2a8ff; border-color: rgba(210,168,255,.45); }
+  .tag.fmt-mux   { color: #ffa657; border-color: rgba(255,166,87,.45); }
+  .tag.tr-rtp       { color: #f0883e; border-color: rgba(240,136,62,.45); }
+  .tag.tr-mqtt      { color: #39c5cf; border-color: rgba(57,197,207,.45); }
+  .tag.tr-websocket { color: #db61a2; border-color: rgba(219,97,162,.45); }
+  .tag.tr-mxl       { color: #a5d6ff; border-color: rgba(165,214,255,.45); }
+
+  /* The icon in front of a row says what KIND of thing it is without the
+     reader having to remember which card they scrolled into. */
+  .ico { margin-right: 5px; }
+
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: inline-block; margin-top: 5px; }
+  .dot.ok { background: var(--good); box-shadow: 0 0 5px rgba(46,160,67,.5); }
+  .dot.warn { background: var(--warn); }
+  .dot.bad { background: var(--bad); }
+  .dot.idle { background: var(--line); }
+  .dot.busy { background: var(--accent); }
+  .s-ok { color: var(--good); } .s-warn { color: var(--warn); }
+  .s-bad { color: var(--bad); } .s-dim { color: var(--dim); }
+
+  table { width: 100%; border-collapse: collapse; }
+  th, td { text-align: left; padding: 6px 10px; border-bottom: 1px solid rgba(48,54,61,.6); font-size: 12px; vertical-align: top; }
+  th { color: var(--ink); font-weight: 700; font-size: 10px; text-transform: uppercase; letter-spacing: .05em; background: var(--sunk); position: sticky; top: 0; }
+  td { color: var(--dim); }
+  td.mono { font-family: ui-monospace, monospace; color: #79c0ff; white-space: nowrap; }
+  td.num { font-family: ui-monospace, monospace; text-align: right; }
+
+  .vitals { display: grid; grid-template-columns: repeat(auto-fit, minmax(112px, 1fr)); gap: 10px; margin-bottom: 16px; }
+  .vital { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 11px; text-align: center; }
+  .vital { border-left: 3px solid var(--tint, var(--line)); }
+  .vital .v { font-size: 24px; font-weight: 800; color: var(--tint, var(--white)); line-height: 1.1; font-family: ui-monospace, monospace; }
+  .vital .v.none { color: var(--line); }
+  .vital .k { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); margin-top: 3px; }
+
+  /* ------------------------------------------------------------- the map */
+  /* Four bands, left to right, and one SVG under all of them. The bands are
+     ordinary flow layout so a long label wraps and a band scrolls; the edges
+     are measured off the laid-out boxes rather than computed alongside them,
+     which is the only way the two can never disagree. */
+  .map-wrap {
+    position: relative;
+    /* Five bands: port → node → device → what hangs off it → what it is wired
+       to. The fifth is not a level of the hierarchy but the join across it, so
+       it is given the same width rather than a special one. */
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 26px;
+    align-items: start;
+  }
+  .map-edges { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; overflow: visible; }
+  .band { position: relative; z-index: 1; display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+  .band-head {
+    font-size: 10px; text-transform: uppercase; letter-spacing: .09em; font-weight: 700;
+    color: var(--dim); padding-bottom: 5px; border-bottom: 1px solid var(--line); margin-bottom: 2px;
+  }
+  .band-head .n { color: var(--tint, var(--white)); font-family: ui-monospace, monospace; margin-left: 5px; }
+  /* 94 devices under one node is the reason a band scrolls rather than running
+     off the page. The bar is drawn rather than hidden: an unstyled overlay
+     scrollbar cuts the last box in half and reads as a rendering fault. */
+  .band-scroll {
+    display: flex; flex-direction: column; gap: 5px;
+    max-height: 62vh; overflow-y: auto; padding: 0 8px 2px 0;
+    scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  }
+  .band-scroll::-webkit-scrollbar { width: 8px; }
+  .band-scroll::-webkit-scrollbar-track { background: var(--sunk); border-radius: 4px; }
+  .band-scroll::-webkit-scrollbar-thumb { background: var(--line); border-radius: 4px; }
+  .band-scroll::-webkit-scrollbar-thumb:hover { background: var(--dim); }
+
+  .mnode {
+    background: var(--panel); border: 1px solid var(--line);
+    border-left: 3px solid var(--tint, var(--line)); border-radius: 8px;
+    padding: 6px 9px; cursor: pointer; min-width: 0;
+  }
+  .mnode:hover { background: #1c2330; }
+  .mnode.sel { background: #1c2330; border-color: var(--tint, var(--accent)); }
+  .mnode.dim { opacity: .34; }
+  .mnode.flat { cursor: default; }
+  .mnode .nm {
+    color: var(--white); font-size: 12px; font-weight: 600;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  }
+  .mnode .sub { color: var(--dim); font-size: 10px; margin-top: 2px;
+    white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mnode .sub code { color: #79c0ff; }
+  .mnode .cnt { font-family: ui-monospace, monospace; color: var(--dim); font-size: 10px; margin-top: 2px; }
+  .mnode .cnt b { color: var(--white); font-weight: 700; }
+
+  .map-more {
+    background: var(--sunk); border: 1px dashed var(--line); border-radius: 8px;
+    color: var(--dim); font-size: 11px; padding: 6px 9px; cursor: pointer; text-align: center;
+  }
+  .map-more:hover { color: var(--accent); border-color: var(--accent); }
+  .map-legend { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; align-items: center; }
+  .map-legend .key {
+    font-size: 10px; border: 1px solid var(--line); border-left: 3px solid var(--tint);
+    border-radius: 5px; padding: 2px 7px; color: var(--tint);
+  }
+  .map-hint { color: var(--dim); font-size: 11px; font-style: italic; margin-left: auto; }
+
+  .down-panel {
+    background: rgba(248,81,73,.07); border: 1px solid var(--bad);
+    border-radius: 10px; padding: 13px 15px; margin-bottom: 16px;
+  }
+  .down-panel strong { color: var(--bad); }
+  .down-panel pre, pre.cmd {
+    background: var(--sunk); border: 1px solid var(--line); border-radius: 6px;
+    padding: 9px; overflow-x: auto; color: #79c0ff; font-size: 12px; margin: 8px 0 0;
+  }
+  .bar { height: 3px; background: var(--sunk); border-radius: 2px; overflow: hidden; margin-top: 8px; }
+  .bar i { display: block; height: 100%; background: var(--accent); width: 0; transition: width .15s; }
+
+  /* --------------------------------------------------------- the testing view */
+  .suite-grid { display: grid; grid-template-columns: 300px 1fr; gap: 18px; align-items: start; }
+  .suites { max-height: 74vh; overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
+  .suite {
+    display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center;
+    padding: 7px 11px; border-bottom: 1px solid rgba(48,54,61,.5); cursor: pointer; font-size: 12px;
+  }
+  .suite:last-child { border-bottom: 0; }
+  .suite:hover { background: #1c2330; }
+  .suite.on { background: #1c2938; }
+  .suite .sid { font-family: ui-monospace, monospace; color: #79c0ff; font-size: 11px; }
+  .suite .sname { color: var(--ink); }
+  .suite.on .sname { color: var(--white); font-weight: 600; }
+  .suite .sn { font-family: ui-monospace, monospace; color: var(--dim); font-size: 11px; }
+  .ep {
+    display: grid; grid-template-columns: 190px 1fr 92px 84px; gap: 8px; align-items: center;
+    padding: 6px 12px; border-bottom: 1px solid rgba(48,54,61,.5);
+  }
+  .ep .who { color: var(--ink); font-size: 12px; }
+  .ep .who small { display: block; color: var(--dim); font-size: 10px; font-family: ui-monospace, monospace; }
+  .ep input, .ep select { width: 100%; }
+  .runbar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 10px 12px; background: var(--sunk); border-top: 1px solid var(--line); }
+  .verdict { display: flex; gap: 14px; flex-wrap: wrap; padding: 10px 12px; border-bottom: 1px solid var(--line); }
+  .verdict b { font-family: ui-monospace, monospace; font-size: 16px; }
+  .state { font-size: 10px; text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+  .st-pass { color: var(--good); } .st-fail { color: var(--bad); }
+  .st-warn { color: var(--warn); } .st-na { color: var(--dim); }
+  .st-manual { color: var(--wire); } .st-optional { color: var(--accent); }
+
+  @media (max-width: 1080px) {
+    .split, .suite-grid { grid-template-columns: 1fr; }
+    .rail { position: static; }
+    .ep { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🕸️ NMOS Crawler</h1>
+  <span class="sub">ask every port for <code class="mono">/x-nmos/</code>, walk what answers</span>
+  <span class="spacer"></span>
+  <div class="views">
+    <button data-view="lists" class="active">Lists</button>
+    <button data-view="map">Map</button>
+    <button data-view="points">Test points</button>
+    <button data-view="testing">Testing</button>
+  </div>
+  <span class="stamp" id="stamp">not crawled yet</span>
+</header>
+
+<div style="padding:9px 16px;background:var(--sunk);border-bottom:1px solid var(--line);display:flex;gap:10px;align-items:center;flex-wrap:wrap;position:sticky;top:47px;z-index:5">
+  <label class="opt">host <input class="field" id="host" size="12" value="127.0.0.1"></label>
+  <label class="opt">ports <input class="field" id="ports" size="46"></label>
+  <label class="opt" title="Enter IS-05 single/senders/&lt;id&gt;/ and the other id-indexed folders. Costs one request per resource per document.">
+    <input type="checkbox" id="deep"> deep
+  </label>
+  <label class="opt" title="How many HTTP reads one crawl may make before it stops and says so.">
+    budget <input class="field" id="budget" size="4" value="400">
+  </label>
+  <button class="tool go" id="crawl">crawl</button>
+  <button class="tool" id="stop" disabled>stop</button>
+  <span class="stamp" id="progress"></span>
+  <span class="spacer" style="flex:1"></span>
+  <button class="tool" id="expand">expand all</button>
+  <button class="tool" id="collapse">collapse all</button>
+</div>
+<div class="bar"><i id="barfill"></i></div>
+
+<main>
+  <div id="context"></div>
+
+  <!-- =============================================================== LISTS -->
+  <section class="view active" id="view-lists">
+    <div class="vitals" id="vitals"></div>
+    <div class="split">
+      <aside class="rail">
+        <div class="rail-head">The lists</div>
+        <nav id="rail"></nav>
+      </aside>
+      <div id="lists">
+        <p class="note">
+          Nothing has been crawled yet. <strong>crawl</strong> asks every port above for
+          <code>/x-nmos/</code>, walks whatever answers down to its resources, and collates
+          the resources from every port that answered into the lists that appear here.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================================================================= MAP -->
+  <!-- The lists, laid out. Every box here is a record the crawl already
+       collated; clicking one changes what the band to its right is about. -->
+  <section class="view" id="view-map">
+    <div class="map-legend" id="map-legend"></div>
+    <div class="map-wrap" id="map-wrap">
+      <svg class="map-edges" id="map-edges"></svg>
+    </div>
+  </section>
+
+  <!-- ========================================================= TEST POINTS -->
+  <section class="view" id="view-points">
+    <p class="note">
+      Every URL the crawl touched, in the order it touched them — the address, what came back,
+      how long it took and what it turned out to be. This is the surface map: an index that
+      answered, a version that exists, a collection that was read, a port with no
+      <code>/x-nmos/</code> on it at all. A row here is a fact about one read, not a verdict on
+      a service; the <strong>Testing</strong> view is where a conformance suite is run against one.
+    </p>
+    <div class="vitals" id="point-vitals"></div>
+    <div class="list">
+      <div class="list-body" style="border-top:0;max-height:70vh;overflow:auto">
+        <table>
+          <thead><tr>
+            <th>#</th><th>Address</th><th>What it is</th><th>Answer</th>
+            <th style="text-align:right">ms</th><th style="text-align:right">Yield</th>
+          </tr></thead>
+          <tbody id="point-rows"><tr><td colspan="6" class="s-dim">no crawl yet</td></tr></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============================================================== TESTING -->
+  <section class="view" id="view-testing">
+    <div id="testing-context"></div>
+    <p class="note">
+      The AMWA NMOS Testing Tool's own catalogue, read from the tool on
+      <code id="tt-addr">127.0.0.1:5000</code> — the suites it carries, the specifications each
+      one tests and every individual test method with the description the suite itself gives it.
+      Picking a suite builds its endpoint list: <em>one row per specification the suite names</em>,
+      which is why IS-04-02 wants two and IS-12-01 wants four.
+    </p>
+    <p class="note">
+      <strong>The device under test is reached by service name, not by loopback.</strong> The
+      runner is a process inside the compose network, so <code>nmos-registry:10641</code> is an
+      address it can use and <code>127.0.0.1:10641</code> — the address this browser uses for the
+      same API — is the testing container talking to itself. The defaults below are this bench's
+      service names; an api_key the bench stands nothing up for is left blank and says so.
+    </p>
+    <div class="suite-grid">
+      <div>
+        <div class="rail-head">Suites <span id="suite-count" class="s-dim"></span></div>
+        <div class="suites" id="suites"><div class="empty">reading the tool…</div></div>
+      </div>
+      <div id="suite-detail"><div class="list"><div class="empty">pick a suite on the left.</div></div></div>
+    </div>
+  </section>
+</main>
+
+<script>
+"use strict";
+
+/* ---------------------------------------------------------------- the bench
+
+   THE ONE TRANSCRIPTION IN THIS FILE. Every port
+   `APK:DOCKERS/Server:Discovery:NMOS/Docker/docker-compose.yml` publishes on loopback,
+   including the four that carry no `/x-nmos/` at all — the WebSocket pair, the
+   sandbox and the testing tool. They are seeded ANYWAY: "this port has no NMOS
+   surface" is an answer to the question the crawler asks, and leaving them out
+   would make the absence invisible rather than reported. */
+const SEED_PORTS = [3208, 3209, 3210, 3211, 3212, 3213, 3215, 3216, 3217, 3218, 10641, 5000, 5001];
+
+/* Ours, so it can be marked. The bridge publishes the DataBus as an IS-04 node;
+   everything else on this bench is the specification's own furniture. */
+const OURS_PORTS = new Set([3218]);
+
+/* The AMWA testing tool, and the bench addresses a RUNNER INSIDE IT can reach.
+   Keyed by the tool's own api_key, which is what `hidden_tests` names. A key
+   absent here is not an error — it is an API this bench does not stand up, and
+   the endpoint row says exactly that rather than guessing a port. */
+const TESTING_PORT = 5000;
+const FACADE_PORT  = 5001;
+const DUT = {
+  'node':           { host: 'nmos-node',     port: 3212,  what: 'the mock node' },
+  'query':          { host: 'nmos-registry', port: 3211,  what: 'the register, read back' },
+  'registration':   { host: 'nmos-registry', port: 3210,  what: 'the register, written to' },
+  'connection':     { host: 'nmos-node',     port: 3215,  what: 'IS-05 on the mock node' },
+  'channelmapping': { host: 'nmos-node',     port: 3215,  what: 'IS-08, same port as IS-05' },
+  'events':         { host: 'nmos-node',     port: 3216,  what: 'IS-07 on the mock node' },
+  'system':         { host: 'nmos-registry', port: 10641, what: 'IS-09 on the registry' },
+  'testquestion':   { host: 'nmos-testing',  port: 5001,  what: 'the Testing Façade — a person answers it' }
+};
+/* A second choice for `node`: our bridge is an IS-04 Node API too, and pointing
+   IS-04-01 at it is the whole reason to have a crawler beside a test runner. */
+const DUT_ALTERNATES = {
+  'node': [
+    { host: 'nmos-node',   port: 3212, what: 'the mock node' },
+    { host: 'nmos-bridge', port: 3218, what: 'ours — the DataBus, published as NMOS' }
+  ]
+};
+
+/* Which bucket a discovered collection lands in. The KEY IS THE PATH SEGMENT the
+   API itself served, so an API that grows a collection this table does not know
+   still gets a list — it is filed under its own name and drawn last. `self` is a
+   Node API's own node resource, which is why it folds into `nodes`. */
+const BUCKET = {
+  self: 'nodes', nodes: 'nodes', devices: 'devices', sources: 'sources',
+  flows: 'flows', senders: 'senders', receivers: 'receivers',
+  subscriptions: 'subscriptions', global: 'systems'
+};
+
+/* How each list is drawn and in what order the rail lists them. The tint is
+   carried into the card edge, the rail count and the vital tile, so one colour
+   means one kind of resource everywhere on the page rather than per panel. */
+const LISTS = [
+  { key: 'nodes',         icon: '🖧',  name: 'Nodes',         tint: '#58a6ff', what: 'a host that registered itself' },
+  { key: 'devices',       icon: '📦', name: 'Devices',       tint: '#a371f7', what: 'a logical thing on a node' },
+  { key: 'senders',       icon: '📤', name: 'Senders',       tint: 'var(--good)', what: 'a thing that puts something out' },
+  { key: 'receivers',     icon: '📥', name: 'Receivers',     tint: '#f0883e', what: 'a thing that takes something in' },
+  { key: 'sources',       icon: '🎚️', name: 'Sources',       tint: '#39c5cf', what: 'where the essence comes from' },
+  { key: 'flows',         icon: '🌊', name: 'Flows',          tint: '#db61a2', what: 'the essence itself, described' },
+  { key: 'subscriptions', icon: '🔔', name: 'Subscriptions', tint: '#d29922', what: 'a WebSocket a controller opened' },
+  { key: 'systems',       icon: '🌐', name: 'System',        tint: '#7ee787', what: 'IS-09 global configuration' }
+];
+
+/* The two lists that are not buckets of resources, drawn with the same key. */
+const META_LISTS = {
+  ports: { icon: '🔌', tint: '#79c0ff' },
+  tree:  { icon: '🌲', tint: '#ffa657' }
+};
+
+/* A collection this page has no card for still gets an icon where one is
+   obvious — every entry below is an IS-08 document the mock node serves. An
+   API that grows something not on this list keeps the question mark, which is
+   the honest drawing of "served, and not understood here". */
+const EXTRA_ICON = {
+  activations: '⏱️', active: '▶️', caps: '🧩', channels: '🎚️',
+  io: '🔀', parent: '🧬', properties: '🏷️', sourceid: '🆔',
+  constraints: '📏', staged: '📝', single: '1️⃣', bulk: '📚'
+};
+const iconFor = (key) => {
+  const known = LISTS.filter(l => l.key === key)[0];
+  if (known) return known.icon;
+  if (META_LISTS[key]) return META_LISTS[key].icon;
+  return EXTRA_ICON[key] || '❓';
+};
+const tintFor = (key) => {
+  const known = LISTS.filter(l => l.key === key)[0];
+  if (known) return known.tint;
+  return (META_LISTS[key] || {}).tint || '#8b949e';
+};
+
+/* One API, one mark. The name is the api_key the surface served itself as. */
+const API_LOOK = {
+  node:           { icon: '🖧',  tint: '#58a6ff' },
+  query:          { icon: '🔍', tint: '#a371f7' },
+  registration:   { icon: '📝', tint: 'var(--good)' },
+  connection:     { icon: '🔗', tint: '#f0883e' },
+  channelmapping: { icon: '🎛️', tint: '#39c5cf' },
+  events:         { icon: '⚡', tint: '#d29922' },
+  system:         { icon: '🌐', tint: '#7ee787' }
+};
+const apiLook = (name) => API_LOOK[name] || { icon: '🧩', tint: '#8b949e' };
+
+/* What a sender or a flow actually carries, and over what. Both come off the
+   wire as `urn:x-nmos:format:audio`; the tail is what is drawn. */
+const FORMAT_ICON = { audio: '🔊', video: '🎬', data: '🧾', mux: '🎞️' };
+const TRANSPORT_ICON = { rtp: '📶', mqtt: '📡', websocket: '🔌', mxl: '🧵' };
+const DIRECTION = {
+  source:      { icon: '⬆️', cls: 'send' },
+  destination: { icon: '⬇️', cls: 'recv' },
+  undirected:  { icon: '↔️', cls: 'undir' }
+};
+
+const POLL_TIMEOUT_MS = 4000;
+const PAGE_LIMIT = 100;
+const PAGE_CEILING = 200;
+
+/* ---------------------------------------------------------------- escaping */
+/* Every label, id and description below came off the wire from a service that
+   answered, and this page builds its DOM from template strings. Escaped at the
+   point of insertion, without exception. */
+const esc = (t) => String(t == null ? '' : t)
+  .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+  .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+const $ = (id) => document.getElementById(id);
+const isUuidish = (s) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(s);
+const trimSlash = (s) => String(s).replace(/\/+$/, '');
+
+/* v1.10 sorts after v1.9, which a string compare gets wrong. Nothing on this
+   bench has a two-digit minor yet; getting it wrong later would silently collate
+   an older version and report a smaller bench, so it is done numerically now. */
+function newestVersion(versions) {
+  const rank = (v) => {
+    const m = /^v(\d+)\.(\d+)$/.exec(v);
+    return m ? Number(m[1]) * 1000 + Number(m[2]) : -1;
+  };
+  return versions.slice().sort((a, b) => rank(b) - rank(a))[0] || '';
+}
+
+/* ------------------------------------------------------------- the crawl */
+
+/* One read, and everything that happened during it. A test point is this record:
+   nothing is thrown away, because a 404 on `/x-nmos/` is the finding that a port
+   has no NMOS surface and a timeout is the finding that nothing is listening —
+   two different facts that an exception would have flattened into one. */
+const state = {
+  running: false, abort: false, host: '', points: [], budget: 400,
+  roots: [], buckets: {}, seen: new Map(), at: 0, deep: false, error: ''
+};
+
+async function touch(url, what, opaqueCheck) {
+  if (state.points.length >= state.budget) { state.abort = true; }
+  if (state.abort) return { ok: false, aborted: true, url, what };
+
+  const point = {
+    n: state.points.length + 1, url, what,
+    status: 0, ms: 0, kind: '', yield: '', note: ''
+  };
+  state.points.push(point);
+  paintProgress();
+
+  const started = performance.now();
+  const controller = new AbortController();
+  const bell = setTimeout(() => controller.abort(), POLL_TIMEOUT_MS);
+  try {
+    const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
+    point.status = response.status;
+    point.ms = Math.round(performance.now() - started);
+    const type = response.headers.get('Content-Type') || '';
+    if (!response.ok) {
+      point.kind = 'refused';
+      point.note = response.statusText || '';
+      return { ok: false, url, what, status: response.status, point };
+    }
+    if (type.indexOf('json') === -1) {
+      point.kind = 'not json';
+      point.note = type.split(';')[0];
+      return { ok: false, url, what, status: response.status, point };
+    }
+    const body = await response.json();
+    return { ok: true, url, what, status: response.status, body,
+             link: response.headers.get('Link') || '', point };
+  }
+  catch (err) {
+    point.ms = Math.round(performance.now() - started);
+    /* An aborted read and a refused connection are both "no answer" and they are
+       kept apart: one is this page giving up after 4 s, the other is the kernel
+       saying nothing is bound there. Reporting a timeout as a refusal would
+       invent a fault on a slow bench. */
+    point.kind = controller.signal.aborted ? 'timeout' : 'no answer';
+    point.note = controller.signal.aborted ? `${POLL_TIMEOUT_MS} ms` : String(err && err.message || err);
+    /* `Failed to fetch` is the browser saying one word for two different facts:
+       nothing is bound there, and something answered but its CORS policy will
+       not let this page read a byte. Those are not the same finding — the
+       sandbox on :3208 is nginx, it is up, and it is unreadable by design — so
+       the root probe asks a second time with `no-cors`. An opaque response that
+       RESOLVES means something is listening; it says nothing about status, and
+       it is never reported as healthy. */
+    if (opaqueCheck && !controller.signal.aborted) {
+      try {
+        await fetch(url, { mode: 'no-cors', cache: 'no-store' });
+        point.kind = 'answered · opaque';
+        point.note = 'listening — CORS hides the body from this page';
+      } catch (silent) { point.note = 'nothing answered at this address'; }
+    }
+    return { ok: false, url, what, error: point.note, opaque: point.kind === 'answered · opaque', point };
+  }
+  finally { clearTimeout(bell); }
+}
+
+/* One `rel` out of a Link header. An absent header is the END of a walk, not a
+   failure — a same-origin proxy or an older registry would not send one, and
+   nmos-cpp only exposes it cross-origin because it names Link in
+   Access-Control-Expose-Headers. */
+function linkRel(header, rel) {
+  if (!header) return '';
+  for (const part of String(header).split(',')) {
+    if (part.indexOf(`rel="${rel}"`) === -1) continue;
+    const open = part.indexOf('<'), close = part.indexOf('>');
+    if (open !== -1 && close > open) return part.slice(open + 1, close);
+  }
+  return '';
+}
+
+/* A collection, walked to its end. `rel="prev"` is the traversal: the default
+   paging.order=update returns newest-first, so prev walks toward older entries
+   and next walks toward entries that have not been registered yet.
+   Server:Discovery:NMOS/paging_audit.py asserts that at four page sizes. */
+async function readCollection(url, what) {
+  const rows = [];
+  const walked = new Set();
+  let next = `${url}?paging.limit=${PAGE_LIMIT}`;
+  let pages = 0;
+  let first = null;
+
+  while (next && !walked.has(next) && pages < PAGE_CEILING && !state.abort) {
+    walked.add(next);
+    const answer = await touch(next, pages ? `${what} · page ${pages + 1}` : what);
+    if (!first) first = answer;
+    if (!answer.ok) break;
+    pages += 1;
+    const page = answer.body;
+    if (!Array.isArray(page)) { first.body = page; break; }
+    if (!page.length) break;
+    page.forEach(row => rows.push(row));
+    answer.point.yield = `${page.length} row${page.length === 1 ? '' : 's'}`;
+    next = linkRel(answer.link, 'prev');
+  }
+  return { rows, pages, first };
+}
+
+/* THE WALK. Four levels, each one read rather than assumed:
+
+     /x-nmos/                 -> ["node/"]                the APIs this port serves
+     /x-nmos/node/            -> ["v1.0/", … "v1.3/"]     the versions it offers
+     /x-nmos/node/v1.3/       -> ["self/","devices/", …]  the resources it holds
+     /x-nmos/node/v1.3/senders  -> [ {…}, {…} ]           the resources themselves
+
+   Only the newest version is entered for resources; the others are touched so
+   the surface map is complete and marked `probe only`. */
+async function crawl() {
+  const host = ($('host').value || '127.0.0.1').trim();
+  const ports = ($('ports').value || '').split(/[\s,]+/)
+    .map(p => parseInt(p, 10)).filter(p => p > 0 && p < 65536);
+
+  state.running = true; state.abort = false; state.host = host;
+  state.points = []; state.roots = []; state.buckets = {}; state.seen = new Map();
+  state.error = ''; state.at = Date.now();
+  state.deep = $('deep').checked;
+  state.budget = Math.max(20, parseInt($('budget').value, 10) || 400);
+  $('crawl').disabled = true; $('stop').disabled = false;
+
+  for (const port of ports) {
+    if (state.abort) break;
+    const base = `http://${host}:${port}`;
+    const root = { port, base, ours: OURS_PORTS.has(port), apis: [], reached: false, why: '' };
+    state.roots.push(root);
+
+    const answer = await touch(`${base}/x-nmos/`, `port ${port} — is there an NMOS API here`, true);
+    if (!answer.ok) {
+      root.why = answer.point ? (answer.point.note || `HTTP ${answer.point.status}`) : 'not asked';
+      root.opaque = !!answer.opaque;
+      if (answer.point) answer.point.kind = answer.point.kind || 'no x-nmos';
+      continue;
+    }
+    if (!Array.isArray(answer.body)) {
+      root.why = 'answered, but not with an API list';
+      answer.point.kind = 'not an index';
+      continue;
+    }
+    root.reached = true;
+    answer.point.kind = 'x-nmos root';
+    answer.point.yield = answer.body.length ? answer.body.map(trimSlash).join(' ') : 'nothing';
+
+    for (const entry of answer.body) {
+      if (state.abort) break;
+      const name = trimSlash(entry);
+      const api = { name, base: `${base}/x-nmos/${name}`, versions: [], used: '', collections: [] };
+      root.apis.push(api);
+
+      const vAnswer = await touch(`${api.base}/`, `${name} — which versions`);
+      if (!vAnswer.ok || !Array.isArray(vAnswer.body)) {
+        api.why = vAnswer.ok ? 'no version list' : 'unreachable';
+        continue;
+      }
+      api.versions = vAnswer.body.map(trimSlash);
+      vAnswer.point.kind = 'version list';
+      vAnswer.point.yield = api.versions.join(' ') || 'nothing';
+      api.used = newestVersion(api.versions);
+
+      for (const version of api.versions) {
+        if (state.abort) break;
+        const collate = version === api.used;
+        const vIndex = await touch(`${api.base}/${version}/`,
+          `${name} ${version} — what it holds${collate ? '' : ' (probe only)'}`);
+        if (!vIndex.ok || !Array.isArray(vIndex.body)) continue;
+        vIndex.point.kind = collate ? 'resource index' : 'resource index · probe only';
+        vIndex.point.yield = vIndex.body.map(trimSlash).join(' ') || 'nothing';
+        if (!collate) continue;
+
+        for (const item of vIndex.body) {
+          if (state.abort) break;
+          await enter(root, api, version, trimSlash(item), `${api.base}/${version}/${trimSlash(item)}`);
+        }
+      }
+    }
+  }
+
+  join();
+  state.running = false;
+  $('crawl').disabled = false; $('stop').disabled = true;
+  paint();
+}
+
+/* One entry in a version index. Three shapes come back and they are told apart
+   by what is IN the array, never by its name:
+
+     an array of objects        a collection — collated
+     an array of "<uuid>/"      an id index (IS-05 single/senders) — counted, and
+                                entered only when `deep` is ticked
+     an array of "word/"        a sub-index (IS-05 single, bulk) — walked
+     a bare object              one resource (node self, IS-09 global) — collated */
+async function enter(root, api, version, name, url, depth) {
+  depth = depth || 0;
+  if (depth > 3 || state.abort) return;
+
+  const answer = await readCollection(url, `${api.name} ${version} ${name}`);
+  const point = answer.first && answer.first.point;
+  if (!answer.first || !answer.first.ok) return;
+
+  const body = Array.isArray(answer.rows) && answer.rows.length ? answer.rows : answer.first.body;
+
+  if (!Array.isArray(body)) {
+    if (point) { point.kind = 'resource'; point.yield = '1'; }
+    collect(root, api, version, name, [body]);
+    return;
+  }
+  if (!body.length) {
+    if (point) { point.kind = 'collection'; point.yield = '0 — empty'; }
+    collect(root, api, version, name, []);
+    return;
+  }
+  if (typeof body[0] === 'object') {
+    if (point) { point.kind = 'collection'; point.yield = `${body.length}`; }
+    collect(root, api, version, name, body);
+    return;
+  }
+
+  /* Strings. Either an index of named folders, or an index of ids. */
+  const items = body.map(trimSlash);
+  const ids = items.filter(isUuidish);
+  if (ids.length === items.length) {
+    if (point) {
+      point.kind = state.deep ? 'id index' : 'id index · counted, not entered';
+      point.yield = `${items.length} id${items.length === 1 ? '' : 's'}`;
+    }
+    api.collections.push({ name, kind: 'ids', count: items.length, url });
+    if (!state.deep) return;
+    for (const id of ids) {
+      if (state.abort) break;
+      await enter(root, api, version, `${name}/${id}`, `${url}/${id}`, depth + 1);
+    }
+    return;
+  }
+
+  if (point) { point.kind = 'sub-index'; point.yield = items.join(' '); }
+  for (const item of items) {
+    if (state.abort) break;
+    await enter(root, api, version, `${name}/${item}`, `${url}/${item}`, depth + 1);
+  }
+}
+
+/* COLLATION — the one place. A resource is filed under its bucket ONCE and
+   carries the list of places it was seen, so a sender the bridge serves on :3218
+   and the registry serves back on :3211 is one row with two sightings rather
+   than two rows that look like two senders. Identity is the resource `id`,
+   which IS-04 makes stable across the registration round trip; anything with no
+   id is filed under its URL, because dropping it would be a silent loss. */
+function collect(root, api, version, name, rows) {
+  const leaf = String(name).split('/').pop();
+  const bucket = BUCKET[leaf] || leaf;
+  if (!state.buckets[bucket]) state.buckets[bucket] = [];
+  const where = { port: root.port, api: api.name, version, path: name, ours: root.ours };
+
+  api.collections.push({ name, kind: 'rows', count: rows.length, bucket });
+
+  rows.forEach(row => {
+    if (!row || typeof row !== 'object') return;
+    const id = row.id || `${root.port}:${name}`;
+    const key = `${bucket}/${id}`;
+    const already = state.seen.get(key);
+    if (already) { already.where.push(where); return; }
+    const record = { id, row, bucket, where: [where] };
+    state.seen.set(key, record);
+    state.buckets[bucket].push(record);
+  });
+}
+
+/* THE JOIN. The child's pointer wins and the parent's array is folded in after,
+   for the reason APK:OS/Registry/nmos-read/nmos-read.js sets out: IS-04 states
+   the hierarchy twice and on this bench the two disagree — the bridge registers
+   every Device with empty `senders`/`receivers` arrays and then registers the
+   Senders pointing back at it. A controller that trusts the array sees devices
+   with nothing on them while 42 senders sit there naming those exact devices. */
+function join() {
+  const byId = new Map();
+  Object.keys(state.buckets).forEach(bucket => {
+    state.buckets[bucket].forEach(rec => byId.set(rec.id, rec));
+  });
+  state.byId = byId;
+
+  const group = (bucket, parentKey, declaredFrom, declaredKey) => {
+    const out = new Map();
+    const add = (parent, rec) => {
+      if (!parent) return;
+      if (!out.has(parent)) out.set(parent, []);
+      const list = out.get(parent);
+      if (!list.some(x => x.id === rec.id)) list.push(rec);
+    };
+    (state.buckets[bucket] || []).forEach(rec => add(rec.row[parentKey], rec));
+    (state.buckets[declaredFrom] || []).forEach(parent => {
+      (parent.row[declaredKey] || []).forEach(id => {
+        const hit = byId.get(id);
+        if (hit && hit.bucket === bucket) add(parent.id, hit);
+      });
+    });
+    return out;
+  };
+
+  state.devicesOf   = group('devices', 'node_id', 'nodes', 'devices');
+  state.sendersOf   = group('senders', 'device_id', 'devices', 'senders');
+  state.receiversOf = group('receivers', 'device_id', 'devices', 'receivers');
+  state.sourcesOf   = group('sources', 'device_id', 'devices', 'sources');
+  state.flowsOf     = group('flows', 'device_id', 'devices', 'flows');
+
+  /* A device whose node was never seen is an ORPHAN, kept and labelled rather
+     than dropped: the registry collects a node's resources with the node, so an
+     orphan is evidence of a sweep in progress or of a node that registered its
+     children before itself. Dropping it would hide the very thing it proves. */
+  const nodeIds = new Set((state.buckets.nodes || []).map(r => r.id));
+  state.orphans = new Set((state.buckets.devices || [])
+    .filter(d => d.row.node_id && !nodeIds.has(d.row.node_id))
+    .map(d => d.id));
+
+  /* ------------------------------------------------------------- the wires
+
+     An ACTIVE subscription is the only wire IS-04 knows about, and it is stated
+     TWICE: `receiver.subscription.sender_id` and `sender.subscription.receiver_id`
+     are the same fact from the two ends, and they are free to disagree exactly
+     as the Device `senders` array disagrees with the Sender `device_id` above.
+
+     nmos-read.js reads one port and resolves this by taking either. This page
+     collates across thirteen, so it DECIDES rather than inherits: the wire
+     exists if either end says so, and `by` records which end did. A wire only
+     one end asserts is drawn as such — it is a weaker statement than one both
+     ends make, and flattening the two would throw away the only evidence.
+
+     A DASH IS NOT A ZERO, and this is the easiest place in the page to break
+     it. Three states, not two:
+        unread  the resource carries no `subscription` key — never read
+        idle    read, and names nobody — nothing is patched
+        naming  read, and names the other end — a wire
+     "nothing is patched" and "nothing was read" are the same empty panel and
+     only one of them is a statement about the bench. */
+  const wires = new Map();
+  const census = { receivers: { unread: 0, idle: 0, naming: 0 },
+                   senders:   { unread: 0, idle: 0, naming: 0 } };
+
+  const claim = (senderId, receiverId, active, side, ports) => {
+    if (!senderId || !receiverId) return;
+    const key = `${senderId}>${receiverId}`;
+    if (!wires.has(key)) {
+      wires.set(key, { senderId, receiverId, active: false,
+                       by: new Set(), ports: new Set() });
+    }
+    const w = wires.get(key);
+    if (active) w.active = true;
+    w.by.add(side);
+    (ports || []).forEach(p => w.ports.add(p));
+  };
+
+  const readSubs = (bucket, pointer, side) => {
+    (state.buckets[bucket] || []).forEach(rec => {
+      const c = census[bucket];
+      const sub = rec.row.subscription;
+      /* Absent OR null: the registry did not tell us. `'subscription' in row`
+         is the test, not truthiness — `{}` is a read that said nothing. */
+      if (!('subscription' in rec.row) || sub == null) { c.unread++; return; }
+      const other = sub[pointer];
+      if (!other) { c.idle++; return; }
+      c.naming++;
+      const ports = rec.where.map(w => w.port);
+      if (side === 'receiver') claim(other, rec.id, sub.active, side, ports);
+      else claim(rec.id, other, sub.active, side, ports);
+    });
+  };
+  readSubs('receivers', 'sender_id', 'receiver');
+  readSubs('senders', 'receiver_id', 'sender');
+
+  state.wires = [...wires.values()];
+  state.wireCensus = census;
+  state.wiresOfSender = new Map();
+  state.wiresOfReceiver = new Map();
+  state.wires.forEach(w => {
+    if (!state.wiresOfSender.has(w.senderId)) state.wiresOfSender.set(w.senderId, []);
+    if (!state.wiresOfReceiver.has(w.receiverId)) state.wiresOfReceiver.set(w.receiverId, []);
+    state.wiresOfSender.get(w.senderId).push(w);
+    state.wiresOfReceiver.get(w.receiverId).push(w);
+  });
+}
+
+/* ------------------------------------------------------------- the drawing */
+
+const shut = new Set();          /* which lists the reader has folded away */
+function listCard(key, icon, name, what, count, bodyHtml, cls) {
+  const isShut = shut.has(key);
+  const n = count == null ? '—' : String(count);
+  return `
+    <section class="list ${cls || ''} ${isShut ? 'shut' : ''}" id="list-${esc(key)}" data-list="${esc(key)}"
+             style="--tint:${esc(tintFor(key))}">
+      <div class="list-head" data-toggle="${esc(key)}">
+        <span class="chev">▾</span>
+        <span class="title">${icon} <span class="tint">${esc(name)}</span><small>${esc(what)}</small></span>
+        <span class="count ${count ? '' : 'zero'}">${esc(n)}</span>
+      </div>
+      <div class="list-body">${bodyHtml}</div>
+    </section>`;
+}
+
+const label = (row) => row.label || row.description || row.id || '(unlabelled)';
+
+/* Where a resource was seen. Two sightings of one id is the collation working —
+   the bridge served it and the registry served it back — so it is drawn as a
+   fact rather than hidden. */
+function sightings(rec) {
+  const bits = rec.where.map(w => `${w.port}·${w.api}${w.version ? ' ' + w.version : ''}`);
+  const dup = rec.where.length > 1 ? `<span class="tag dup">${rec.where.length} sightings</span>` : '';
+  return `<code>${esc(bits.join('  '))}</code>${dup}`;
+}
+
+function tagsOf(row) {
+  const t = row.tags || {};
+  const pick = (k) => (t[k] && t[k][0]) || '';
+  const cls = pick('apk.audio/class');
+  const dir = pick('apk.audio/direction');
+  const out = [];
+  if (cls) out.push(`<span class="tag cls">${esc(cls)}</span>`);
+  if (dir) {
+    /* `undirected` is a third state and drawing it as a receiver was a lie of
+       colour: the bridge publishes it for things that are neither. */
+    const d = DIRECTION[dir] || { icon: '', cls: '' };
+    out.push(`<span class="tag ${d.cls}">${d.icon} ${esc(dir)}</span>`);
+  }
+  if (row.format) {
+    const f = String(row.format).split(':').pop();
+    out.push(`<span class="tag fmt-${esc(f)}">${FORMAT_ICON[f] || ''} ${esc(f)}</span>`);
+  }
+  if (row.transport) {
+    const tr = String(row.transport).split(':').pop();
+    out.push(`<span class="tag tr-${esc(tr)}">${TRANSPORT_ICON[tr] || ''} ${esc(tr)}</span>`);
+  }
+  if (row.subscription && row.subscription.active) out.push(`<span class="tag send">▶️ active</span>`);
+  return out.join('');
+}
+
+function resourceRow(rec, extra, icon) {
+  return `
+    <div class="row">
+      <span class="dot ${rec.where.some(w => w.ours) ? 'warn' : 'ok'}"></span>
+      <div>
+        <div class="label">${icon ? `<span class="ico">${icon}</span>` : ''}${esc(label(rec.row))}${tagsOf(rec.row)}${extra || ''}</div>
+        <div class="meta"><span class="id">${esc(rec.id)}</span> · ${sightings(rec)}</div>
+      </div>
+    </div>`;
+}
+
+function flatList(key) {
+  const rows = state.buckets[key];
+  if (!rows) return `<div class="empty">not read — no API on this bench served a <code>${esc(key)}</code> collection.</div>`;
+  if (!rows.length) return `<div class="empty">read, and empty. Nothing is registered.</div>`;
+  const icon = iconFor(key);
+  return rows.map(r => resourceRow(r, '', icon)).join('');
+}
+
+/* The nested one: nodes, the devices on each, and the four child lists on each
+   device. This is the list of lists the register actually describes. */
+function treeList() {
+  const nodes = state.buckets.nodes || [];
+  if (!nodes.length) return `<div class="empty">no node answered.</div>`;
+
+  const kidList = (key, title, recs) => {
+    if (!recs || !recs.length) return '';
+    const icon = iconFor(key);
+    return `<div class="sub-head" style="color:${esc(tintFor(key))}">${icon} ${esc(title)} · ${recs.length}</div>` +
+      recs.map(r => resourceRow(r, '', icon)).join('');
+  };
+
+  return nodes.map(node => {
+    const devices = state.devicesOf.get(node.id) || [];
+    const api = node.row.api || {};
+    const versions = (api.versions || []).join(' ');
+    const body = devices.length ? devices.map(dev => {
+      const senders = state.sendersOf.get(dev.id) || [];
+      const receivers = state.receiversOf.get(dev.id) || [];
+      const sources = state.sourcesOf.get(dev.id) || [];
+      const flows = state.flowsOf.get(dev.id) || [];
+      const orphan = state.orphans.has(dev.id) ? '<span class="tag orph">orphan — its node was not seen</span>' : '';
+      const kids = kidList('senders', 'Senders', senders) + kidList('receivers', 'Receivers', receivers) +
+                   kidList('sources', 'Sources', sources) + kidList('flows', 'Flows', flows);
+      return resourceRow(dev, orphan, iconFor('devices')) +
+        (kids ? `<div class="kids">${kids}</div>`
+              : `<div class="kids"><div class="empty">nothing hangs off this device.</div></div>`);
+    }).join('') : `<div class="empty">this node registered no devices.</div>`;
+
+    return `
+      <div class="row head">
+        <span class="dot ${node.where.some(w => w.ours) ? 'warn' : 'ok'}"></span>
+        <div>
+          <div class="label" style="color:${esc(tintFor('nodes'))};font-weight:700">
+            <span class="ico">${iconFor('nodes')}</span>${esc(label(node.row))}
+            ${node.where.some(w => w.ours) ? '<span class="tag ours">⭐ ours</span>' : ''}
+            <span class="tag">📦 ${esc(devices.length)} device${devices.length === 1 ? '' : 's'}</span>
+          </div>
+          <div class="meta"><span class="id">${esc(node.id)}</span>
+            ${node.row.href ? ` · <code>${esc(node.row.href)}</code>` : ''}
+            ${versions ? ` · <code>${esc(versions)}</code>` : ''}
+            · ${sightings(node)}</div>
+        </div>
+      </div>
+      <div class="kids">${body}</div>`;
+  }).join('');
+}
+
+/* The ports list — which of the seeded addresses turned out to carry an NMOS
+   API, and what each one serves. A port that answered nothing keeps its row and
+   says why, because "asked, and there is nothing there" is the answer. */
+function portsList() {
+  if (!state.roots.length) return `<div class="empty">no port was asked.</div>`;
+  return state.roots.map(root => {
+    const kids = root.reached && root.apis.length
+      ? root.apis.map(api => {
+          /* Summarised, not dumped. IS-08 serves five documents per input and
+             per output, so a channel-mapping API alone lists sixty paths and
+             the one number a reader wants — how much came back — is lost in
+             them. The named buckets are printed; the rest are counted. */
+          const named = api.collections.filter(c => c.bucket && BUCKET[String(c.name).split('/').pop()]);
+          const rest = api.collections.filter(c => named.indexOf(c) === -1);
+          const restRows = rest.reduce((n, c) => n + (c.count || 0), 0);
+          const detail = api.collections.length
+            ? [named.map(c => `${c.name} ${c.count}`).join(' · '),
+               rest.length ? `${rest.length} other document${rest.length === 1 ? '' : 's'}, ${restRows} row${restRows === 1 ? '' : 's'}` : ''
+              ].filter(Boolean).join(' · ')
+            : (api.why || 'nothing under it');
+          const look = apiLook(api.name);
+          return `
+            <div class="row">
+              <span class="dot ${api.versions.length ? 'ok' : 'warn'}"></span>
+              <div>
+                <div class="label" style="color:${esc(look.tint)}">
+                  <span class="ico">${look.icon}</span>${esc(api.name)}
+                  ${api.used ? `<span class="tag">collated ${esc(api.used)}</span>` : ''}</div>
+                <div class="meta"><code>${esc(api.versions.join(' ') || 'no versions')}</code> · ${esc(detail)}</div>
+              </div>
+            </div>`;
+        }).join('')
+      : `<div class="empty">${root.opaque
+            ? 'something is listening here and CORS hides it from this page — it answered, ' +
+              'and whether it answered with an NMOS API is not knowable from a browser'
+            : esc(root.why || 'no /x-nmos/ on this port')}</div>`;
+
+    return `
+      <div class="row head">
+        <span class="dot ${root.reached ? 'ok' : (root.opaque ? 'busy' : 'bad')}"></span>
+        <div>
+          <div class="label" style="color:var(--white);font-weight:700">
+            <span class="ico">${root.reached ? '🔌' : (root.opaque ? '🕶️' : '🚫')}</span>
+            <a href="${esc(root.base)}/x-nmos/" target="_blank" rel="noopener"
+               style="color:#79c0ff;text-decoration:none">${esc(state.host)}:${esc(root.port)}</a>
+            ${root.ours ? '<span class="tag ours">⭐ ours</span>' : ''}
+            ${root.reached ? `<span class="tag send">✅ ${root.apis.length} API${root.apis.length === 1 ? '' : 's'}</span>`
+                           : (root.opaque ? `<span class="tag orph">🕶️ answered · opaque</span>`
+                                          : `<span class="tag">🚫 no NMOS surface</span>`)}
+          </div>
+        </div>
+      </div>
+      <div class="kids">${kids}</div>`;
+  }).join('');
+}
+
+function paint() {
+  if (!state.at) return;
+  const known = LISTS.map(l => l.key);
+  const extra = Object.keys(state.buckets).filter(k => known.indexOf(k) === -1).sort();
+  const reached = state.roots.filter(r => r.reached).length;
+
+  /* Vitals. A dash where nothing was read; a zero only where a collection
+     answered and was empty. The two look identical on a bench that is down and
+     only one of them is a fact about the equipment. */
+  const vitals = [
+    ['🔌 ports asked', state.roots.length, '#79c0ff'],
+    ['✅ with x-nmos', reached, 'var(--good)'],
+    ['🧩 APIs', state.roots.reduce((n, r) => n + r.apis.length, 0), '#a371f7'],
+    ['📍 test points', state.points.length, '#d29922']
+  ].concat(LISTS.filter(l => state.buckets[l.key])
+    .map(l => [`${l.icon} ${l.name.toLowerCase()}`, state.buckets[l.key].length, l.tint]));
+  $('vitals').innerHTML = vitals.map(([k, v, tint]) =>
+    `<div class="vital" style="--tint:${esc(tint)}"><div class="v ${v ? '' : 'none'}">${v == null ? '—' : v}</div><div class="k">${esc(k)}</div></div>`
+  ).join('');
+
+  const railRows = [['ports', iconFor('ports'), 'Ports', state.roots.length],
+                    ['tree', iconFor('tree'), 'Node → Device', (state.buckets.nodes || []).length]]
+    .concat(LISTS.map(l => [l.key, l.icon, l.name, state.buckets[l.key] ? state.buckets[l.key].length : null]))
+    .concat(extra.map(k => [k, iconFor(k), k, state.buckets[k].length]));
+  $('rail').innerHTML = railRows.map(([key, icon, name, n]) =>
+    `<a href="#list-${esc(key)}" style="--tint:${esc(tintFor(key))}"><span>${icon}</span><span>${esc(name)}</span>
+       <span class="n ${n == null ? 'none' : (n ? '' : 'zero')}">${n == null ? '—' : n}</span></a>`
+  ).join('');
+
+  const cards = [];
+  cards.push(listCard('ports', iconFor('ports'), 'Ports', 'every address asked, and what it turned out to serve',
+                      state.roots.length, portsList()));
+  cards.push(listCard('tree', iconFor('tree'), 'Node → Device → Sender · Receiver · Source · Flow',
+                      'the hierarchy IS-04 describes, joined on the child\'s pointer',
+                      (state.buckets.nodes || []).length, treeList()));
+  LISTS.forEach(l => cards.push(listCard(l.key, l.icon, l.name, l.what,
+    state.buckets[l.key] ? state.buckets[l.key].length : null, flatList(l.key))));
+  extra.forEach(k => cards.push(listCard(k, iconFor(k), k,
+    'a collection this page has no drawing for — filed under the name the API served it as',
+    state.buckets[k].length, flatList(k))));
+  $('lists').innerHTML = cards.join('');
+
+  paintPoints();
+  paintMap();
+  const when = new Date(state.at).toLocaleTimeString();
+  $('stamp').textContent = `${reached}/${state.roots.length} ports · ${state.points.length} reads · ${when}`;
+
+  if (!reached) {
+    $('context').innerHTML = `
+      <div class="down-panel">
+        <strong>No port answered <code>/x-nmos/</code>.</strong>
+        <p>Every address in the list above was asked and none of them served an NMOS API. That is
+        a statement about ${esc(state.host)} and nothing else — the lists below are empty because
+        nothing was read, not because the bench is empty.</p>
+        <pre>docker compose -f 'APK:DOCKERS/Server:Discovery:NMOS/Docker/docker-compose.yml' up -d --build</pre>
+      </div>`;
+  } else { $('context').innerHTML = ''; }
+}
+
+/* ------------------------------------------------------------------ the map
+
+   FOUR BANDS AND ONE SELECTION. Ports, nodes, the selected node's devices, and
+   the selected device's four child lists. The selection is the whole state of
+   this view: it holds ids, never records, so a re-crawl that returns different
+   resources cannot leave a stale object being drawn — an id that is gone simply
+   selects nothing and the band says so. */
+const map = { port: '', node: '', device: '', showAll: false };
+const DEVICE_CAP = 40;   /* one node here answers 94; the rest are one click away */
+
+const mbox = (kind, id, tint, name, sub, counts, cls) => `
+  <div class="mnode ${cls || ''}" data-mkind="${esc(kind)}" data-mid="${esc(id)}"
+       id="m-${esc(kind)}-${esc(id)}" style="--tint:${esc(tint)}" title="${esc(name)}">
+    <div class="nm">${name === null ? '' : esc(name)}</div>
+    ${sub ? `<div class="sub">${sub}</div>` : ''}
+    ${counts ? `<div class="cnt">${counts}</div>` : ''}
+  </div>`;
+
+const band = (title, n, tint, bodyHtml) => `
+  <div class="band" style="--tint:${esc(tint)}">
+    <div class="band-head">${title}${n == null ? '' : `<span class="n">${esc(String(n))}</span>`}</div>
+    <div class="band-scroll">${bodyHtml}</div>
+  </div>`;
+
+/* Which node did this port serve? Read off the sighting list every record
+   already carries, so the edge is drawn from the same fact the Lists view
+   prints as "3211·query v1.3" rather than from a second guess at it. */
+const seenAt = (rec, port) => rec.where.some(w => String(w.port) === String(port));
+
+function paintMap() {
+  const wrap = $('map-wrap');
+  if (!wrap) return;
+  const nodes = state.buckets.nodes || [];
+
+  $('map-legend').innerHTML = !state.at ? '' :
+    LISTS.filter(l => state.buckets[l.key]).map(l =>
+      `<span class="key" style="--tint:${esc(l.tint)}">${l.icon} ${esc(l.name.toLowerCase())}</span>`).join('') +
+    `<span class="map-hint">a box changes what the band to its right is about</span>`;
+
+  if (!state.at) {
+    wrap.innerHTML = `<svg class="map-edges" id="map-edges"></svg>
+      <div style="grid-column:1/-1"><p class="note">Nothing has been crawled yet. The map draws
+      what the crawl collated — it asks for nothing of its own.</p></div>`;
+    return;
+  }
+
+  /* The selection, healed against what the last crawl actually returned. */
+  if (map.node && !nodes.some(n => n.id === map.node)) { map.node = ''; map.device = ''; }
+  if (!map.node && nodes.length) map.node = nodes[0].id;
+  const devices = map.node ? (state.devicesOf.get(map.node) || []) : [];
+  if (map.device && !devices.some(d => d.id === map.device)) map.device = '';
+  if (!map.device && devices.length) map.device = devices[0].id;
+
+  /* ------------------------------------------------------------ band 1 */
+  const portsBody = state.roots.map(root => {
+    const marks = root.apis.map(a => apiLook(a.name).icon).join(' ');
+    const tint = root.reached ? (root.ours ? '#f0883e' : '#79c0ff') : '#30363d';
+    return mbox('port', String(root.port), tint,
+      `${root.reached ? '🔌' : (root.opaque ? '🕶️' : '🚫')} ${state.host}:${root.port}${root.ours ? ' ⭐' : ''}`,
+      root.reached ? `${marks} ${esc(root.apis.map(a => a.name).join(' · '))}`
+                   : (root.opaque ? 'answered · opaque' : 'no NMOS surface'),
+      '', (map.port && map.port !== String(root.port)) ? 'dim' : (map.port ? 'sel' : ''));
+  }).join('') || `<div class="empty">no port was asked.</div>`;
+
+  /* ------------------------------------------------------------ band 2 */
+  const nodesBody = nodes.map(node => {
+    const kids = (state.devicesOf.get(node.id) || []).length;
+    const ours = node.where.some(w => w.ours);
+    const hidden = map.port && !seenAt(node, map.port);
+    return mbox('node', node.id, ours ? '#f0883e' : tintFor('nodes'),
+      `${iconFor('nodes')} ${label(node.row)}${ours ? ' ⭐' : ''}`,
+      `<code>${esc(node.where.map(w => w.port).join(' '))}</code>`,
+      `📦 <b>${kids}</b> device${kids === 1 ? '' : 's'}`,
+      `${hidden ? 'dim' : ''} ${node.id === map.node ? 'sel' : ''}`);
+  }).join('') || `<div class="empty">no node answered.</div>`;
+
+  /* ------------------------------------------------------------ band 3 */
+  const shown = map.showAll ? devices : devices.slice(0, DEVICE_CAP);
+  const counts = (id) => [['senders', state.sendersOf], ['receivers', state.receiversOf],
+                          ['sources', state.sourcesOf], ['flows', state.flowsOf]]
+    .map(([k, m]) => `${iconFor(k)} <b>${(m.get(id) || []).length}</b>`).join('  ');
+  let devicesBody = shown.map(dev => mbox('device', dev.id,
+      state.orphans.has(dev.id) ? '#d29922' : tintFor('devices'),
+      `${iconFor('devices')} ${label(dev.row)}`,
+      state.orphans.has(dev.id) ? '⚠️ orphan — its node was not seen' : '',
+      counts(dev.id), dev.id === map.device ? 'sel' : '')).join('');
+  if (devices.length > shown.length) {
+    devicesBody += `<div class="map-more" data-mkind="more" data-mid="all">▾ ${devices.length - shown.length} more device${devices.length - shown.length === 1 ? '' : 's'}</div>`;
+  }
+  if (!devices.length) devicesBody = `<div class="empty">${nodes.length ? 'this node registered no devices.' : 'nothing to open.'}</div>`;
+
+  /* ------------------------------------------------------------ band 4 */
+  const kidBands = [['senders', state.sendersOf], ['receivers', state.receiversOf],
+                    ['sources', state.sourcesOf], ['flows', state.flowsOf]];
+  let kidsBody = '';
+  if (map.device) {
+    kidsBody = kidBands.map(([key, holder]) => {
+      const recs = holder.get(map.device) || [];
+      if (!recs.length) return '';
+      return `<div class="band-head" id="m-group-${esc(key)}" style="--tint:${esc(tintFor(key))};margin-top:6px">
+                ${iconFor(key)} ${esc(key)}<span class="n">${recs.length}</span></div>` +
+        recs.map(r => mbox('kid', r.id, tintFor(key), `${iconFor(key)} ${label(r.row)}`,
+          tagsOf(r.row) || `<code>${esc(r.id)}</code>`, '', 'flat')).join('');
+    }).join('');
+  }
+  if (!kidsBody) kidsBody = `<div class="empty">nothing hangs off this device.</div>`;
+
+  /* ------------------------------------------------------------ band 5
+
+     THE WIRES, AND THE TWO WAYS THIS PANEL CAN BE EMPTY. A patch made on a node
+     that never registered is visible here and nowhere else in this shell, so an
+     empty band must say WHICH emptiness it is: nothing was read, or nothing is
+     patched. They are different findings and it would otherwise be one blank
+     panel. A dash is not a zero. */
+  const wc = state.wireCensus || { receivers: {}, senders: {} };
+  const seen = (k) => (wc.receivers[k] || 0) + (wc.senders[k] || 0);
+  const unread = seen('unread'), idle = seen('idle');
+  let wiresBody;
+  if (state.wires && state.wires.length) {
+    wiresBody = state.wires.map(w => {
+      const s = state.byId.get(w.senderId), r = state.byId.get(w.receiverId);
+      const both = w.by.size > 1;
+      return mbox('wire', `${w.senderId}>${w.receiverId}`,
+        w.active ? 'var(--good)' : '#8b949e',
+        `${iconFor('senders')} ${s ? label(s.row) : '(sender not collated)'}` +
+        ` → ${iconFor('receivers')} ${r ? label(r.row) : '(receiver not collated)'}`,
+        `<span class="tag ${w.active ? 'send' : ''}">${w.active ? '▶️ active' : '⏸️ inactive'}</span>` +
+        `<span class="tag ${both ? 'cls' : 'dup'}">${both
+            ? '🤝 both ends agree'
+            : `☝️ ${[...w.by][0]} end only`}</span>`,
+        `<code>${esc([...w.ports].join(' '))}</code>`, 'flat');
+    }).join('');
+  } else if (!unread && !idle) {
+    wiresBody = `<div class="empty">no sender or receiver was collated — there is nothing to have a subscription.</div>`;
+  } else if (idle) {
+    wiresBody = `<div class="empty">🔎 <b>read, and nothing is patched.</b><br>` +
+      `${idle} resource${idle === 1 ? '' : 's'} reported a subscription naming nobody` +
+      `${unread ? `, and ${unread} carried no subscription field at all` : ''}.<br>` +
+      `<small>This is a statement about the bench, not about the crawl.</small></div>`;
+  } else {
+    wiresBody = `<div class="empty">⚠️ <b>not read.</b><br>` +
+      `${unread} resource${unread === 1 ? '' : 's'} carried no <code>subscription</code> field, ` +
+      `and none reported one that was empty.<br>` +
+      `<small>Nothing can be said about what is patched.</small></div>`;
+  }
+  const wireCount = state.wires ? state.wires.length : null;
+
+  wrap.innerHTML = `<svg class="map-edges" id="map-edges"></svg>` +
+    band('🔌 Ports', state.roots.length, '#79c0ff', portsBody) +
+    band(`${iconFor('nodes')} Nodes`, nodes.length, tintFor('nodes'), nodesBody) +
+    band(`${iconFor('devices')} Devices`, devices.length, tintFor('devices'), devicesBody) +
+    band('🧷 On this device', null, '#8b949e', kidsBody) +
+    band('🔗 Wires', wireCount, 'var(--good)', wiresBody);
+
+  drawEdges();
+}
+
+/* THE EDGES, MEASURED. A hidden view has no geometry — every rect is zero — so
+   this is called when the map is shown as well as when it is painted, and it
+   bails rather than drawing a fan of curves into the top-left corner. */
+function drawEdges() {
+  const wrap = $('map-wrap'), svg = $('map-edges');
+  if (!wrap || !svg || !wrap.closest('.view').classList.contains('active')) return;
+  const frame = wrap.getBoundingClientRect();
+  if (!frame.width) return;
+  svg.setAttribute('viewBox', `0 0 ${frame.width} ${frame.height}`);
+
+  const anchor = (id, side) => {
+    const el = document.getElementById(id);
+    if (!el) return null;
+    const r = el.getBoundingClientRect();
+    if (!r.width) return null;
+    /* A box scrolled out of its band would otherwise be joined by a curve
+       through the band's chrome; it is dropped instead. */
+    const hold = el.closest('.band-scroll');
+    if (hold) {
+      const h = hold.getBoundingClientRect();
+      if (r.bottom < h.top + 2 || r.top > h.bottom - 2) return null;
+    }
+    return { x: (side === 'right' ? r.right : r.left) - frame.left,
+             y: r.top + r.height / 2 - frame.top };
+  };
+
+  const edges = [];
+  const nodes = state.buckets.nodes || [];
+  nodes.forEach(node => {
+    node.where.forEach(w => edges.push([`m-port-${w.port}`, `m-node-${node.id}`,
+      w.ours ? '#f0883e' : '#79c0ff', node.id === map.node ? .8 : .22]));
+  });
+  (map.node ? (state.devicesOf.get(map.node) || []) : []).forEach(dev => {
+    edges.push([`m-node-${map.node}`, `m-device-${dev.id}`, tintFor('devices'),
+      dev.id === map.device ? .85 : .25]);
+  });
+  ['senders', 'receivers', 'sources', 'flows'].forEach(key => {
+    if (map.device) edges.push([`m-device-${map.device}`, `m-group-${key}`, tintFor(key), .8]);
+  });
+
+  svg.innerHTML = edges.map(([from, to, colour, alpha]) => {
+    const a = anchor(from, 'right'), b = anchor(to, 'left');
+    if (!a || !b) return '';
+    const dx = Math.max(20, (b.x - a.x) * 0.45);
+    return `<path d="M${a.x},${a.y} C${a.x + dx},${a.y} ${b.x - dx},${b.y} ${b.x},${b.y}"
+              fill="none" stroke="${colour}" stroke-opacity="${alpha}" stroke-width="1.5"/>`;
+  }).join('');
+}
+
+let edgeTick = 0;
+window.addEventListener('resize', () => { clearTimeout(edgeTick); edgeTick = setTimeout(drawEdges, 120); });
+document.addEventListener('scroll', () => { clearTimeout(edgeTick); edgeTick = setTimeout(drawEdges, 60); }, true);
+
+function paintProgress() {
+  const pct = Math.min(100, Math.round(100 * state.points.length / state.budget));
+  $('barfill').style.width = state.running ? `${pct}%` : '0';
+  $('progress').textContent = state.running
+    ? `${state.points.length}/${state.budget} reads${state.abort ? ' — stopping' : ''}` : '';
+}
+
+function paintPoints() {
+  const kindClass = (p) => {
+    if (p.kind === 'no answer' || p.kind === 'timeout') return 's-bad';
+    if (p.kind === 'answered · opaque') return 's-dim';
+    if (p.kind === 'refused' || p.kind === 'no x-nmos' || p.kind === 'not json') return 's-warn';
+    return 's-ok';
+  };
+  /* The mark says which of the four outcomes it was at a glance; the status
+     code beside it stays, because a 404 and a 501 are not the same finding. */
+  const kindIcon = (p) => ({ 's-bad': '❌', 's-dim': '🕶️', 's-warn': '⚠️', 's-ok': '✅' })[kindClass(p)];
+  $('point-rows').innerHTML = state.points.length ? state.points.map(p => `
+    <tr>
+      <td class="num">${p.n}</td>
+      <td class="mono"><a href="${esc(p.url)}" target="_blank" rel="noopener" style="color:#79c0ff">${esc(p.url.replace(/^http:\/\//, ''))}</a></td>
+      <td>${esc(p.what)}</td>
+      <td class="${kindClass(p)}">${kindIcon(p)} ${esc(p.status || '—')} ${esc(p.kind || '')}${p.note ? ` <span class="s-dim">${esc(p.note)}</span>` : ''}</td>
+      <td class="num">${p.ms || '—'}</td>
+      <td class="num">${esc(p.yield || '')}</td>
+    </tr>`).join('') : `<tr><td colspan="6" class="s-dim">no crawl yet</td></tr>`;
+
+  const ok = state.points.filter(p => p.status >= 200 && p.status < 300).length;
+  const silent = state.points.filter(p => p.kind === 'no answer' || p.kind === 'timeout').length;
+  const slow = state.points.reduce((m, p) => Math.max(m, p.ms || 0), 0);
+  const total = state.points.reduce((n, p) => n + (p.ms || 0), 0);
+  $('point-vitals').innerHTML = [
+    ['reads', state.points.length], ['answered', ok],
+    ['refused or absent', state.points.length - ok - silent], ['silent', silent],
+    ['slowest ms', slow], ['total ms', total]
+  ].map(([k, v]) => `<div class="vital"><div class="v ${v ? '' : 'none'}">${v}</div><div class="k">${esc(k)}</div></div>`).join('');
+}
+
+/* ---------------------------------------------------------------- testing
+
+   THE TOOL'S OWN CATALOGUE, READ OFF THE TOOL. The AMWA NMOS Testing Tool
+   renders its landing page with two hidden inputs — `hidden_specs` (every
+   specification, its versions and its APIs) and `hidden_tests` (every suite,
+   the specifications it needs and every test method with its description) —
+   and it answers `Access-Control-Allow-Origin: *`, so this page reads them
+   rather than carrying a copy that would go stale the day the image is bumped.
+
+   The image is pinned by digest in the compose file precisely so the gate's
+   meaning cannot change without a commit. A transcribed suite list here would
+   have broken that: the pin would hold and the drawing of it would not. */
+const testing = { specs: null, tests: null, order: [], suite: '', running: false, result: null };
+
+function testingBase() { return `http://${($('host').value || '127.0.0.1').trim()}:${TESTING_PORT}`; }
+function facadeBase()  { return `http://${($('host').value || '127.0.0.1').trim()}:${FACADE_PORT}`; }
+
+async function loadTesting() {
+  const base = testingBase();
+  $('tt-addr').textContent = base.replace(/^http:\/\//, '');
+  $('suites').innerHTML = `<div class="empty">reading ${esc(base)} …</div>`;
+  try {
+    const response = await fetch(`${base}/`, { cache: 'no-store' });
+    if (!response.ok) throw new Error(`answered ${response.status}`);
+    const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
+    const read = (name) => {
+      const el = doc.querySelector(`input[name="${name}"]`);
+      if (!el) throw new Error(`the tool's page carries no ${name}`);
+      return JSON.parse(el.value);
+    };
+    testing.specs = read('hidden_specs');
+    testing.tests = read('hidden_tests');
+    /* The ORDER is the tool's own <select>, not Object.keys — the tool groups
+       BCP before IS in the markup and alphabetising would silently reorder
+       somebody else's catalogue. */
+    testing.order = Array.from(doc.querySelectorAll('select#test option')).map(o => o.value)
+      .filter(v => testing.tests[v]);
+    Object.keys(testing.tests).forEach(k => { if (testing.order.indexOf(k) === -1) testing.order.push(k); });
+    $('testing-context').innerHTML = '';
+    paintSuites();
+  }
+  catch (err) {
+    $('suites').innerHTML = '';
+    $('suite-count').textContent = '';
+    $('testing-context').innerHTML = `
+      <div class="down-panel">
+        <strong>The testing tool did not answer.</strong>
+        <p><code>${esc(base)}/</code> — ${esc(err && err.message || err)}. The suite catalogue is
+        read from the tool itself, so there is nothing to draw until it is up. Nothing is cached:
+        this is not a stale list, it is no list.</p>
+        <pre>docker compose -f 'APK:DOCKERS/Server:Discovery:NMOS/Docker/docker-compose.yml' up -d nmos-testing</pre>
+      </div>`;
+    $('suite-detail').innerHTML = '';
+  }
+}
+
+function paintSuites() {
+  $('suite-count').textContent = `· ${testing.order.length}`;
+  $('suites').innerHTML = testing.order.map(id => {
+    const suite = testing.tests[id];
+    const n = (suite.test_methods || []).length;
+    return `
+      <div class="suite ${id === testing.suite ? 'on' : ''}" data-suite="${esc(id)}">
+        <div><div class="sid">${esc(id)}</div><div class="sname">${esc(suite.name || '')}</div></div>
+        <div class="sn">${n || '—'}</div>
+      </div>`;
+  }).join('');
+}
+
+/* One endpoint row per specification the suite names — the tool wants the arrays
+   it POSTs to be that long, and a suite that names four gets four. */
+function endpointRows(suite) {
+  return (suite.specs || []).map((spec, i) => {
+    const api = ((testing.specs[spec.spec_key] || {}).apis || {})[spec.api_key] || {};
+    const versions = (testing.specs[spec.spec_key] || {}).versions || [];
+    const preferred = (testing.specs[spec.spec_key] || {}).default_version || newestVersion(versions);
+    const known = DUT[spec.api_key];
+    const alts = DUT_ALTERNATES[spec.api_key] || (known ? [known] : []);
+    const hostField = alts.length > 1
+      ? `<select class="field ep-host" data-i="${i}">${alts.map(a =>
+          `<option value="${esc(a.host)}:${esc(a.port)}">${esc(a.host)}:${esc(a.port)} — ${esc(a.what)}</option>`
+        ).join('')}</select>`
+      : `<input class="field ep-host" data-i="${i}" value="${known ? esc(known.host) + ':' + esc(known.port) : ''}"
+                placeholder="host:port — this bench stands nothing up for it">`;
+    return `
+      <div class="ep">
+        <div class="who">${esc(api.name || spec.api_key)}
+          <small>${esc(spec.spec_key)} · ${esc(spec.api_key)}</small></div>
+        ${hostField}
+        <select class="field ep-version" data-i="${i}">
+          ${versions.map(v => `<option ${v === preferred ? 'selected' : ''}>${esc(v)}</option>`).join('')}
+        </select>
+        <input class="field ep-path" data-i="${i}" placeholder="urlpath" value="">
+      </div>`;
+  }).join('');
+}
+
+function paintSuiteDetail() {
+  const id = testing.suite;
+  const suite = testing.tests[id];
+  if (!suite) { $('suite-detail').innerHTML = ''; return; }
+
+  const methods = suite.test_methods || [];
+  const described = {};
+  (suite.test_descriptions || []).forEach(line => {
+    const cut = String(line).indexOf(':');
+    if (cut > 0) described[line.slice(0, cut).trim()] = line.slice(cut + 1).trim();
+  });
+  const unmapped = (suite.specs || []).filter(s => !DUT[s.api_key] && !DUT_ALTERNATES[s.api_key]);
+  const facade = (suite.specs || []).some(s => s.api_key === 'testquestion');
+
+  $('suite-detail').innerHTML = `
+    ${listCard('suite-run', '🚦', `${id} — ${suite.name || ''}`,
+      'what it is pointed at, and what it is asked to run', null, `
+      ${endpointRows(suite)}
+      ${unmapped.length ? `<div class="empty">This bench stands nothing up for
+        ${esc(unmapped.map(s => s.spec_key + '/' + s.api_key).join(', '))} — those rows are blank
+        on purpose. A guessed port would be a run against nothing, reported as a failure of the
+        thing that was never there.</div>` : ''}
+      ${facade ? `<div class="empty">This is a CONTROLLER suite: it asks a person questions
+        through the Testing Façade at <a href="${esc(facadeBase())}" target="_blank" rel="noopener"
+        style="color:#79c0ff">${esc(facadeBase().replace(/^http:\/\//, ''))}</a>. Start it here,
+        then answer it there — a run with nobody at the façade times out at
+        CONTROLLER_TESTING_TIMEOUT.</div>` : ''}
+      <div class="runbar">
+        <label class="opt">test
+          <select class="field" id="which-test">
+            ${methods.map(m => `<option value="${esc(m)}">${esc(m)}${described[m] ? ' — ' + esc(described[m]).slice(0, 60) : ''}</option>`).join('')}
+          </select>
+        </label>
+        <button class="tool go" id="run-suite">run</button>
+        <a class="tool" href="${esc(testingBase())}/" target="_blank" rel="noopener"
+           style="text-decoration:none">open the tool ↗</a>
+        <span class="stamp" id="run-stamp"></span>
+      </div>`)}
+    <div id="run-result"></div>
+    ${listCard('suite-methods', '🧪', 'Test methods', `every test ${esc(id)} carries, as the suite describes them`,
+      methods.length, methods.map(m => `
+        <div class="row">
+          <span class="dot idle"></span>
+          <div><div class="label mono" style="color:#79c0ff">${esc(m)}</div>
+            <div class="meta">${esc(described[m] || 'no description in the suite')}</div></div>
+        </div>`).join('') || '<div class="empty">the suite declares no test methods.</div>')}`;
+}
+
+/* THE LAUNCH. POST /api is the tool's own runner endpoint and it answers with
+   the whole run — config, endpoints, per-test state and duration. It is
+   SYNCHRONOUS: a 50-test suite holds the request open for as long as the run
+   takes, which is why there is no timeout on this fetch and why the button says
+   so while it waits. */
+async function runSuite() {
+  if (testing.running) return;
+  const id = testing.suite;
+  const suite = testing.tests[id];
+  const detail = $('suite-detail');
+  const hosts = Array.from(detail.querySelectorAll('.ep-host')).map(el => el.value.trim());
+  const versions = Array.from(detail.querySelectorAll('.ep-version')).map(el => el.value);
+  const paths = Array.from(detail.querySelectorAll('.ep-path')).map(el => el.value.trim());
+
+  const blank = hosts.findIndex(h => !h);
+  if (blank !== -1) {
+    $('run-stamp').innerHTML = `<span class="s-warn">endpoint ${blank + 1} has no address —
+      this bench does not stand that API up.</span>`;
+    return;
+  }
+
+  const body = {
+    suite: id,
+    host: hosts.map(h => h.split(':')[0]),
+    port: hosts.map(h => parseInt(h.split(':')[1], 10) || 80),
+    version: versions,
+    selector: hosts.map(() => null),
+    urlpath: paths.map(p => p || null),
+    output: 'json',
+    test: $('which-test').value
+  };
+
+  testing.running = true;
+  $('run-suite').disabled = true;
+  $('run-stamp').innerHTML = `<span class="s-dim">running ${esc(id)} · ${esc(body.test)} —
+    the tool answers when the run is over, not while it runs…</span>`;
+  const started = performance.now();
+  try {
+    const response = await fetch(`${testingBase()}/api`, {
+      method: 'POST', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    if (!response.ok) throw new Error(`the tool answered ${response.status}`);
+    paintRun(await response.json(), Math.round(performance.now() - started));
+    $('run-stamp').textContent = '';
+  }
+  catch (err) {
+    $('run-result').innerHTML = `
+      <div class="down-panel"><strong>The run did not complete.</strong>
+      <p>${esc(err && err.message || err)}. The addresses above are reached from INSIDE the
+      testing container, so a refusal here usually means a service name it cannot resolve —
+      <code>127.0.0.1</code> in an endpoint row is the container talking to itself.</p></div>`;
+    $('run-stamp').textContent = '';
+  }
+  finally { testing.running = false; const b = $('run-suite'); if (b) b.disabled = false; }
+}
+
+function paintRun(run, wall) {
+  const results = run.results || [];
+  const tally = {};
+  results.forEach(r => { tally[r.state] = (tally[r.state] || 0) + 1; });
+  const cls = (s) => ({
+    'Pass': 'st-pass', 'Fail': 'st-fail', 'Warning': 'st-warn', 'Error': 'st-fail',
+    'Not Implemented': 'st-warn', 'Manual': 'st-manual', 'Optional': 'st-optional'
+  })[s] || 'st-na';
+
+  const verdict = Object.keys(tally).sort().map(k =>
+    `<span class="${cls(k)}"><b>${tally[k]}</b> ${esc(k)}</span>`).join('');
+  const endpoints = (run.endpoints || []).map(e =>
+    `${e.host}:${e.port} ${e.version}${e.urlpath ? ' ' + e.urlpath : ''}`).join('  ·  ');
+
+  $('run-result').innerHTML = listCard('run', '📋',
+    `${run.suite || testing.suite} — result`,
+    `${endpoints} · ${(run.duration || 0).toFixed(2)} s in the tool, ${wall} ms round trip`,
+    results.length, `
+      <div class="verdict">${verdict || '<span class="s-dim">the run returned no tests</span>'}</div>
+      ${results.map(r => `
+        <div class="row">
+          <span class="dot ${r.state === 'Pass' ? 'ok' : (r.state === 'Fail' || r.state === 'Error') ? 'bad'
+                            : (r.state === 'Warning' ? 'warn' : 'idle')}"></span>
+          <div>
+            <div class="label"><span class="state ${cls(r.state)}">${esc(r.state)}</span>
+              <span class="mono" style="color:#79c0ff;margin-left:8px">${esc(r.name)}</span>
+              <span style="margin-left:8px">${esc(r.description || '')}</span></div>
+            ${r.detail ? `<div class="meta">${esc(r.detail)}</div>` : ''}
+          </div>
+        </div>`).join('')}`);
+}
+
+/* ---------------------------------------------------------------- wiring */
+
+/* The host and the port list are the reader's, and they survive the window
+   being closed. 127.0.0.1 is the DEFAULT and not an assumption about where this
+   page is open: every port in that compose file is published `127.0.0.1:` on
+   purpose, because an IS-05 Connection API is a media router with no
+   authentication in front of it, so loopback is the only address the stack HAS.
+   Point it elsewhere when tunnelling and nothing else needs editing. */
+function remember() {
+  try {
+    localStorage.setItem('apk.nmos.crawler.host', $('host').value);
+    localStorage.setItem('apk.nmos.crawler.ports', $('ports').value);
+    localStorage.setItem('apk.nmos.crawler.deep', $('deep').checked ? '1' : '');
+  } catch (e) { /* a private window is allowed to refuse; the crawl still runs */ }
+}
+function recall() {
+  let host = '127.0.0.1', ports = SEED_PORTS.join(' '), deep = false;
+  try {
+    host = localStorage.getItem('apk.nmos.crawler.host') || host;
+    ports = localStorage.getItem('apk.nmos.crawler.ports') || ports;
+    deep = !!localStorage.getItem('apk.nmos.crawler.deep');
+  } catch (e) { /* fall through to the seeds */ }
+  $('host').value = host; $('ports').value = ports; $('deep').checked = deep;
+}
+
+document.querySelectorAll('.views button').forEach(button => {
+  button.addEventListener('click', () => {
+    document.querySelectorAll('.views button').forEach(b => b.classList.toggle('active', b === button));
+    const want = button.dataset.view;
+    document.querySelectorAll('.view').forEach(v => v.classList.toggle('active', v.id === `view-${want}`));
+    if (want === 'testing' && !testing.tests) loadTesting();
+    /* Geometry only exists once the view is on screen. */
+    if (want === 'map') requestAnimationFrame(drawEdges);
+  });
+});
+
+document.addEventListener('click', (event) => {
+  const box = event.target.closest('[data-mkind]');
+  if (box) {
+    const id = box.dataset.mid;
+    if (box.dataset.mkind === 'port')   { map.port = (map.port === id) ? '' : id; }
+    if (box.dataset.mkind === 'node')   { map.node = id; map.device = ''; map.showAll = false; }
+    if (box.dataset.mkind === 'device') { map.device = id; }
+    if (box.dataset.mkind === 'more')   { map.showAll = true; }
+    if (box.dataset.mkind !== 'kid') paintMap();
+    return;
+  }
+  const head = event.target.closest('.list-head');
+  if (head) {
+    const key = head.dataset.toggle;
+    if (shut.has(key)) shut.delete(key); else shut.add(key);
+    head.parentElement.classList.toggle('shut', shut.has(key));
+    return;
+  }
+  const suite = event.target.closest('.suite');
+  if (suite) {
+    testing.suite = suite.dataset.suite;
+    paintSuites();
+    paintSuiteDetail();
+    return;
+  }
+  if (event.target.id === 'run-suite') runSuite();
+});
+
+$('crawl').addEventListener('click', () => { if (!state.running) { remember(); crawl(); } });
+$('stop').addEventListener('click', () => { state.abort = true; paintProgress(); });
+$('host').addEventListener('change', () => { remember(); testing.tests = null; $('tt-addr').textContent =
+  testingBase().replace(/^http:\/\//, ''); });
+$('ports').addEventListener('change', remember);
+$('deep').addEventListener('change', remember);
+$('expand').addEventListener('click', () => {
+  shut.clear();
+  document.querySelectorAll('.list').forEach(l => l.classList.remove('shut'));
+});
+$('collapse').addEventListener('click', () => {
+  document.querySelectorAll('.list').forEach(l => { shut.add(l.dataset.list); l.classList.add('shut'); });
+});
+
+recall();
+crawl();
+</script>
+</body>
+</html>
