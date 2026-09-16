@@ -62,7 +62,7 @@
      answer "is that thing there" about this bench -- did the broker answer, is
      the node held in the registry, is this element live or only declared. So
      `--good`, `--warn` and `--bad` are the hexes of
-     `APK:DOCKERS/APK:BareMetal/SRC/contracts/tokens/state.json`, hex for hex.
+     `APK:PODS/APK:BareMetal/SRC/contracts/tokens/state.json`, hex for hex.
 
      AND NOTHING HOLDS THEM THERE ANY MORE -- said plainly, because the sentence
      that stood here said the opposite. It named a census that asserted all
@@ -1219,7 +1219,7 @@ function drawBusView() {
         <p>The bridge&rsquo;s own connection is a different one and is not measured from here &mdash;
            what the Node API publishes is the evidence that it is reading the bus. The table below
            is this browser&rsquo;s subscription and nothing else.</p>
-        <pre>docker compose -f 'APK:DOCKERS/Server:Broker:MQTT/Docker/docker-compose.yml' up -d</pre>
+        <pre>docker compose -f 'APK:PODS/Server:Broker:MQTT/Docker/docker-compose.yml' up -d</pre>
       </div>`;
   } else {
     host.innerHTML = `
@@ -1307,7 +1307,7 @@ function drawContext() {
       <strong>The bridge did not answer on <code>${HOST}:${NODE_PORT}</code>.</strong>
       <p>Its Node API is the only read that says what it is publishing, so nothing below is a
          statement about the bus &mdash; it is the absence of one.</p>
-      <pre>docker compose -f 'APK:DOCKERS/Server:Discovery:NMOS/Docker/docker-compose.yml' up -d --build
+      <pre>docker compose -f 'APK:PODS/Server:Discovery:NMOS/Docker/docker-compose.yml' up -d --build
 docker logs APK-NMOS-Bridge --tail 80</pre>
       <p><code>--build</code>, every time: nothing in that stack is bind-mounted, so a config edit
          does not reach a running container until the image is rebuilt.</p>

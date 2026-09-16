@@ -16,7 +16,7 @@
   its version list, a version answers its resource list. So the crawl is a walk
   of those arrays and nothing here holds a list of what it expects to find. The
   seed port list below is the ONLY transcription from
-  `APK:DOCKERS/Server:Discovery:NMOS/Docker/docker-compose.yml`, and a port that is not
+  `APK:PODS/Server:Discovery:NMOS/Docker/docker-compose.yml`, and a port that is not
   on it can be typed into the header — an address is a question, not a claim.
 
   TWO ARRAY SHAPES, AND CONFUSING THEM IS AN UNBOUNDED CRAWL. An index answers
@@ -82,7 +82,7 @@
 <title>🕸️ NMOS Crawler</title>
 <style>
   /* THE THREE TONES ARE NOT THIS PAGE'S TO PICK. `--good`, `--warn` and `--bad`
-     are the hexes of `APK:DOCKERS/APK:BareMetal/SRC/contracts/tokens/state.json`, hex
+     are the hexes of `APK:PODS/APK:BareMetal/SRC/contracts/tokens/state.json`, hex
      for hex, and every rgba below is that same hex written out. TWO SENTENCES,
      and both hold: this is a standards browser rather than a renderer of this
      bench's liveness, which is why it owes the token no word list and is not a
@@ -503,7 +503,7 @@
 /* ---------------------------------------------------------------- the bench
 
    THE ONE TRANSCRIPTION IN THIS FILE. Every port
-   `APK:DOCKERS/Server:Discovery:NMOS/Docker/docker-compose.yml` publishes on loopback,
+   `APK:PODS/Server:Discovery:NMOS/Docker/docker-compose.yml` publishes on loopback,
    including the four that carry no `/x-nmos/` at all — the WebSocket pair, the
    sandbox and the testing tool. They are seeded ANYWAY: "this port has no NMOS
    surface" is an answer to the question the crawler asks, and leaving them out
@@ -1263,7 +1263,7 @@ function paint() {
         <p>Every address in the list above was asked and none of them served an NMOS API. That is
         a statement about ${esc(state.host)} and nothing else — the lists below are empty because
         nothing was read, not because the bench is empty.</p>
-        <pre>docker compose -f 'APK:DOCKERS/Server:Discovery:NMOS/Docker/docker-compose.yml' up -d --build</pre>
+        <pre>docker compose -f 'APK:PODS/Server:Discovery:NMOS/Docker/docker-compose.yml' up -d --build</pre>
       </div>`;
   } else { $('context').innerHTML = ''; }
 }
@@ -1566,7 +1566,7 @@ async function loadTesting() {
         <p><code>${esc(base)}/</code> — ${esc(err && err.message || err)}. The suite catalogue is
         read from the tool itself, so there is nothing to draw until it is up. Nothing is cached:
         this is not a stale list, it is no list.</p>
-        <pre>docker compose -f 'APK:DOCKERS/Server:Discovery:NMOS/Docker/docker-compose.yml' up -d nmos-testing</pre>
+        <pre>docker compose -f 'APK:PODS/Server:Discovery:NMOS/Docker/docker-compose.yml' up -d nmos-testing</pre>
       </div>`;
     $('suite-detail').innerHTML = '';
   }
