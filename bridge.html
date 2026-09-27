@@ -32,10 +32,19 @@
   "healthy" lamp, because each has a different cause and a different fix.
 
   EVERY DERIVATION FROM A TOPIC IS A TRANSCRIPTION OF element.rs. `elementKey()`
-  below mirrors `observe_discovery` / `observe_baremetal`, and `leafMeaning()`
-  mirrors `leaf_meaning`. That is a fork and it is a deliberate one — the bridge
-  publishes no "what would you do with this topic" endpoint — so both carry the
-  function name they copy. When element.rs changes, this is what changes with it.
+  below mirrors `observe_baremetal` and the Discovery key of `observe_sighting`,
+  and `leafMeaning()` mirrors `leaf_meaning`. That is a fork and it is a
+  deliberate one — the bridge publishes no "what would you do with this topic"
+  endpoint — so both carry the function name they copy. When element.rs changes,
+  this is what changes with it.
+
+  A DISCOVERED DEVICE IS TWO DOCUMENTS (PLAN-3318.01). The Discovery topic holds
+  only lastOnline / lastOffline / lastDiscovered; identity lives under
+  System/Protocols/{proto}/Device/…, tied back by a `presence_topic` link. The
+  bridge registers a device only when that join knows what it is AND a presence
+  document says whether it is there, so `joinIngest()` / `sightingOf()` below
+  transcribe `bridge/src/discovered.rs` — and a presence document the join cannot
+  identify is NOT counted as an element the bridge lost.
 
   ADDRESSES. :3218 and :3211 are 127.0.0.1 because docker-compose.yml publishes
   every port in that stack on loopback on purpose — an IS-05 Connection API is a
@@ -470,10 +479,16 @@ const MQTT_LIB_CANDIDATES = [
 ];
 
 /* What the bridge subscribes to. `SUBSCRIPTIONS` in bridge/src/element.rs,
-   verbatim — this browser takes the same two filters so the two sides of the
-   comparison are asking the bus the same question. */
-const SUBSCRIPTIONS = ['APK.audio/Discovery/+/+', 'APK.audio/System/BareMetal/#'];
+   verbatim — this browser takes the same filters so the two sides of the
+   comparison are asking the bus the same question. The middle one is the
+   identity half of a discovered device, read only through its link. */
+const SUBSCRIPTIONS = [
+  'APK.audio/Discovery/+/+',
+  'APK.audio/System/Protocols/+/Device/#',
+  'APK.audio/System/BareMetal/#'
+];
 const DISCOVERY_ROOT = 'APK.audio/Discovery/';
+const PROTOCOLS_ROOT = 'APK.audio/System/Protocols/';
 const BAREMETAL_ROOT = 'APK.audio/System/BareMetal/';
 
 /* An upper bound on what this page will remember. A bare-metal telemetry burst
@@ -487,7 +502,7 @@ const MAX_TOPICS = 1500;
    there is no API that reports a subscription decision, and a page that guessed
    this list would be describing a policy nobody wrote. */
 const UNREAD = [
-  ['APK.audio/System/Protocols/{proto}/{...path}', 'An AGENT — software this repository runs. Registering one would put apk:audio:mqtt in a plant controller’s device list beside a real oscilloscope.'],
+  ['APK.audio/System/Protocols/{proto}/{...path} — except Device/…, read only through its presence_topic link', 'An AGENT — software this repository runs. Registering one would put apk:audio:mqtt in a plant controller’s device list beside a real oscilloscope.'],
   ['APK.audio/System/Agents/{agent}', 'Liveness about that same software, not a thing on the bench.'],
   ['APK.audio/System/Config/{agent}', 'An agent’s own settings. Same reason.'],
   ['APK.audio/Gui/{...panelPath}/{field}', 'A DRAWING of a thing, which is not the thing. capturePoint’s own note in tree.ts already separates the two.'],
@@ -557,6 +572,118 @@ function elementKey(topic) {
   return null;
 }
 
+/* ============================================= discovered.rs, in JS
+
+   The join between a hunter's identity and its presence. Field names are the
+   wire's, first present wins; `-`, `?` and `null` are "not said". Online is
+   lastOnline later than lastOffline and is never aged. Registerable wants a
+   make, a model, a class or a name, a link, AND a presence document.
+   ====================================================================== */
+const JOIN_LINK_LEAF = 'presence_topic';
+const JOIN_FIELDS = [
+  ['make',    ['make', 'manufacturer', 'vendor']],
+  ['model',   ['model']],
+  ['class',   ['deviceClass', 'device_class', 'device_type', 'host_type']],
+  ['name',    ['name', 'device', 'service']],
+  ['serial',  ['serial']],
+  ['address', ['address', 'addresses', 'resource', 'hostname', 'host']],
+  ['notes',   ['notes']]
+];
+const JOIN_LEAVES = new Set(JOIN_FIELDS.flatMap(([, leaves]) => leaves));
+
+const joined = {
+  links: new Map(),      // identity prefix -> presence topic
+  fields: new Map(),     // identity prefix -> Map(leaf -> value)
+  presence: new Map()    // presence topic -> online (boolean)
+};
+
+function joinScalar(raw) {
+  let text = typeof raw === 'string' ? raw.trim() : JSON.stringify(raw);
+  try { const v = JSON.parse(text); if (typeof v === 'string') text = v; } catch (e) { /* as written */ }
+  text = String(text).trim();
+  return (text === '-' || text === '?' || text === 'null') ? '' : text;
+}
+
+function presenceOnline(text) {
+  let doc;
+  try { doc = JSON.parse(text); } catch (e) { return null; }
+  if (!doc || typeof doc !== 'object' || !('lastOnline' in doc) || !('lastOffline' in doc)) return null;
+  const at = (k) => (typeof doc[k] === 'string' && !Number.isNaN(Date.parse(doc[k]))) ? Date.parse(doc[k]) : null;
+  const on = at('lastOnline');
+  const off = at('lastOffline');
+  if (on === null) return false;
+  return off === null || on > off;
+}
+
+function devicePrefixOk(path) {
+  if (!path.startsWith(PROTOCOLS_ROOT)) return false;
+  const parts = path.slice(PROTOCOLS_ROOT.length).split('/');
+  return parts.length >= 3 && !!parts[0] && parts[1] === 'Device' && !!parts.slice(2).join('/');
+}
+
+function joinRelink(prefix, link) {
+  if (link) joined.links.set(prefix, link); else joined.links.delete(prefix);
+}
+
+function joinIngest(topic, text) {
+  if (topic.startsWith(DISCOVERY_ROOT)) {
+    const online = text ? presenceOnline(text) : null;
+    if (online === null) joined.presence.delete(topic); else joined.presence.set(topic, online);
+    return;
+  }
+  if (!devicePrefixOk(topic)) return;
+  /* SHAPE TWO: one JSON document at the prefix (VISA), the link inside it. */
+  if (text.trimStart().startsWith('{')) {
+    let doc = null;
+    try { doc = JSON.parse(text); } catch (e) { doc = null; }
+    if (doc && typeof doc === 'object' && !Array.isArray(doc)) {
+      const link = joinScalar(doc[JOIN_LINK_LEAF] == null ? '' : doc[JOIN_LINK_LEAF]);
+      if (link || joined.links.has(topic)) {
+        const held = new Map();
+        Object.entries(doc).forEach(([k, v]) => {
+          const value = JOIN_LEAVES.has(k) ? joinScalar(v) : '';
+          if (value) held.set(k, value);
+        });
+        joined.fields.set(topic, held);
+        joinRelink(topic, link);
+        return;
+      }
+    }
+  }
+  const cut = topic.lastIndexOf('/');
+  const prefix = topic.slice(0, cut);
+  const leaf = topic.slice(cut + 1);
+  if (!text && joined.links.has(topic)) { joined.fields.delete(topic); joinRelink(topic, ''); }
+  if (!devicePrefixOk(prefix)) return;
+  const value = text ? joinScalar(text) : '';
+  if (leaf === JOIN_LINK_LEAF) {
+    joinRelink(prefix, value);
+  } else if (JOIN_LEAVES.has(leaf)) {
+    const held = joined.fields.get(prefix) || new Map();
+    if (value) held.set(leaf, value); else held.delete(leaf);
+    if (held.size) joined.fields.set(prefix, held); else joined.fields.delete(prefix);
+  }
+}
+
+/* The device at a presence topic, as both documents currently say. */
+function sightingOf(presenceTopic) {
+  const prefixes = [...joined.links.entries()]
+    .filter(([, target]) => target === presenceTopic).map(([prefix]) => prefix).sort();
+  const identity = {};
+  JOIN_FIELDS.forEach(([field, leaves]) => {
+    identity[field] = '';
+    prefixes.forEach(prefix => {
+      const held = joined.fields.get(prefix);
+      if (identity[field] || !held) return;
+      const hit = leaves.find(k => held.get(k));
+      if (hit) identity[field] = held.get(hit);
+    });
+  });
+  const online = joined.presence.has(presenceTopic) ? joined.presence.get(presenceTopic) : null;
+  const known = !!(identity.make || identity.model || identity.class || identity.name);
+  return { identity, prefixes, online, known, registerable: known && online !== null && prefixes.length > 0 };
+}
+
 function leafMeaning(leaf) {
   const row = LEAVES.find(entry => entry[0] === leaf);
   return row ? { direction: row[1], evidence: row[2] } : { direction: 'undirected', evidence: 'none' };
@@ -564,14 +691,23 @@ function leafMeaning(leaf) {
 
 /* A DISCOVERY TOPIC HAS NO LEAF, and reporting one as `undirected` would be a
    lie by column. `APK.audio/Discovery/{protocol}/{deviceId}` is two segments and
-   both of them NAME; direction there is inferred from the record's own class
-   string against the 34 keywords in element.rs, and the record's `status` is
-   what supplies the evidence. So the leaf columns say that, rather than
-   reporting the absence of a leaf as a verdict the leaf gave. */
-function topicMeaning(parsed) {
+   both of them NAME; it carries presence and nothing else. Direction is
+   inferred from the JOINED identity (class, notes, model, name, filing path)
+   against the 34 keywords in element.rs, and online / offline is the evidence.
+   So the leaf columns say what the join says, including why it cannot
+   register the device yet. */
+function topicMeaning(parsed, topic) {
   if (!parsed) return null;
   if (parsed.root === 'discovery') {
-    return { leaf: '', says: 'no leaf — direction inferred from the record\u2019s class' };
+    const seen = sightingOf(topic);
+    if (seen.registerable) {
+      const what = seen.identity.class || seen.identity.model || seen.identity.name || seen.identity.make;
+      return { leaf: '', says: `joined — ${what}, ${seen.online ? 'online' : 'offline'}` };
+    }
+    return { leaf: '', says: !seen.prefixes.length
+      ? 'not registerable — no presence_topic link points here'
+      : !seen.known ? 'not registerable — the link has no make, model, class or name beside it'
+      : 'not registerable — no presence document' };
   }
   return { leaf: parsed.leaf, says: leafMeaning(parsed.leaf || 'anything else').direction };
 }
@@ -617,6 +753,7 @@ const bus = {
   url: '',
   topics: new Map(),     // topic -> { count, last }
   capped: false,
+  identityMessages: 0,   // System/Protocols/…/Device/… messages, folded into the join
   client: null
 };
 
@@ -731,6 +868,12 @@ async function connectBus() {
     if (bus.status === 'open') { bus.status = 'closed'; bus.detail = 'the connection dropped'; draw(); }
   });
   client.on('message', (topic, payload) => {
+    /* Both halves of a discovered device go to the join; only the presence
+       half names an element, so the identity subtree is not listed below. */
+    if (topic.startsWith(DISCOVERY_ROOT) || topic.startsWith(PROTOCOLS_ROOT)) {
+      joinIngest(topic, payload.length ? payload.toString() : '');
+    }
+    if (topic.startsWith(PROTOCOLS_ROOT)) { bus.identityMessages += 1; return; }
     const existing = bus.topics.get(topic);
     if (existing) {
       existing.count += 1;
@@ -757,13 +900,15 @@ function publishedKeys() {
 }
 
 /* The element keys this browser has seen traffic for. Null when the bus was
-   never read, which is not the same as an empty bus. */
+   never read, which is not the same as an empty bus. A Discovery key counts
+   only when the join can register it, which is the bridge's own rule. */
 function busKeys() {
   if (bus.status !== 'open' && bus.topics.size === 0) return null;
   const keys = new Map();          // key -> [topics]
   bus.topics.forEach((_value, topic) => {
     const parsed = elementKey(topic);
     if (!parsed) return;
+    if (parsed.root === 'discovery' && !sightingOf(topic).registerable) return;
     if (!keys.has(parsed.key)) keys.set(parsed.key, []);
     keys.get(parsed.key).push(topic);
   });
@@ -823,8 +968,9 @@ function drawBus() {
         <span class="addr">${esc(bus.url || `ws://${location.hostname || HOST}:${BUS_WS_PORT}`)}</span>
       </div>
       <div class="box-what">
-        The broker every agent on the bench publishes to. This browser holds the same two
+        The broker every agent on the bench publishes to. This browser holds the same
         subscriptions the bridge holds, so what is counted here is what the bridge is being handed.
+        Identity topics are folded into the presence join and not listed.
       </div>
       <div class="lines">
         <div class="l"><i class="dot ${WORD[0]}"></i><span class="k">this page&rsquo;s connection</span>
@@ -838,6 +984,7 @@ function drawBus() {
       <div class="counts">
         ${countCell(read ? bus.topics.size : null, 'topics seen' + (bus.capped ? ' (capped)' : ''))}
         ${countCell(read ? messages : null, 'messages')}
+        ${countCell(read ? bus.identityMessages : null, 'identity messages joined')}
         ${countCell(keys ? keys.size : null, 'elements they name')}
         ${countCell(read ? SUBSCRIPTIONS.length : null, 'subscriptions')}
       </div>
@@ -866,8 +1013,12 @@ function drawCatalog() {
           emitting, so it is a sender; a <code>command</code> leaf is it being addressed, so it is a
           receiver. Most are both, and that is the true answer rather than a hedge.</div>
         <div><b>Inferred where it cannot.</b> A discovered instrument has no bus behaviour to read,
-          so its class string is matched against 34 keywords — and every resource classified that
-          way is stamped <code>direction-basis: inferred</code>.</div>
+          so the identity joined through its <code>presence_topic</code> link is matched against 34
+          keywords — and every resource classified that way is stamped
+          <code>direction-basis: inferred</code>.</div>
+        <div><b>Identity is known, or it is not registered.</b> A presence document says only
+          online / offline. With no link, or a link with no make, model, class or name beside it,
+          the device waits.</div>
         <div><b>Declared is not alive.</b> A retained <code>config</code> is a thing declaring
           itself. Only <code>status</code> and <code>telemetry</code> make it live.</div>
         <div><b>Stale after 90s, forgotten after 300s.</b> Three and ten missed 30-second windows —
@@ -1248,7 +1399,7 @@ function drawBusView() {
   }
 
   body.innerHTML = rows.map(({ topic, seen, parsed }) => {
-    const meaning = topicMeaning(parsed);
+    const meaning = topicMeaning(parsed, topic);
     const isPublished = (parsed && published) ? published.has(parsed.key) : null;
     const age = Math.max(0, Math.round((Date.now() - seen.last) / 1000));
     return `
