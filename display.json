@@ -8,7 +8,7 @@
   "class": "execution",
   "entry": "index.html",
   "tech": "web",
-  "app": "APK:Softapps/HARDWARE_AND_NETWORK/NMOS/index.html",
+  "app": "APK:Softapps/HARDWARE_AND_NETWORK/NMOS.Server/index.html",
   "description": "NMOS: THE SERVER — the Server:Discovery:NMOS stack drawn as what it is, registrants → register → readers, with every port docker-compose.yml publishes on loopback probed live from the browser. Three views on one page: the plant, the ports, and the IS- surface each service actually offers. It draws the SERVER; APK:OS/Registry draws what the server is holding.",
   "topic": "APK.audio/Gui/Softapps/NMOS",
   "autostart": false
