@@ -7,9 +7,9 @@
   traffic about as NMOS resources. It answers "is the bus reaching NMOS, and did
   everything on it arrive" in one screen.
 
-  IT IS NOT THE SERVER PAGE AND IT IS NOT THE CRAWLER. `index.html` draws the
-  five-service stack and probes every port it publishes; `crawler.html` walks
-  every port on the host asking for /x-nmos/ and collates whatever answers.
+  IT IS NOT THE CRAWLER. `crawler.html` (the OS NMOS window) walks every port
+  on the host asking for /x-nmos/ and collates whatever answers. The old
+  status page, `index.html`, was removed by PLAN-3417.01.
   This draws ONE agent, end to end — the bus it reads, the rules it applies, the
   Node API it serves and the registry it registers into — because the failure
   this bench actually has is a bridge that is up on all four ports and is

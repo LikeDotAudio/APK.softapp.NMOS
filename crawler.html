@@ -4,12 +4,18 @@
 
   Owns: pointing at a host, asking every candidate port for `/x-nmos/`, and
   walking whatever answers all the way down to the resources — then putting the
-  resources from every port that answered into ONE set of lists. It is the third
-  NMOS surface in this shell and the three do not overlap:
+  resources from every port that answered into ONE set of lists. It is the page
+  the OS NMOS window frames — the NMOS front door — and the surfaces do not
+  overlap (PLAN-3417.01; the map is "Where NMOS lives" in
+  PODS/POD.protocols/PROTOCOL.discovery.NMOS/README.md):
 
-    APK:Softapps/NMOS/index.html   the SERVER — five containers, ten ports, up or down
     APK:OS/Registry/               what the REGISTER holds — read from :3211 alone
     this file                      what is THERE — every port asked, everything found
+    bridge.html                    one agent, the bridge, end to end
+
+  The old status page (index.html, five ports up or down) is gone: it probed
+  8010–8014, which the stack does not publish, and this walk covers every port
+  it meant to.
 
   THE TREE IS DISCOVERED, NEVER DECLARED, AND THAT IS THE WHOLE POINT. An NMOS
   API describes itself: `/x-nmos/` answers `["node/"]`, `/x-nmos/node/` answers
