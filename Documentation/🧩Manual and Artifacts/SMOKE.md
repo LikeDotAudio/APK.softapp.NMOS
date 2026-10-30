@@ -13,4 +13,4 @@ Is `NMOS.Server` deployed? Written by `.apk.scripts/smoke.py` from the module's 
 
 Re-run: `python3 .apk.scripts/smoke.py PODS/POD.THIN/Softapps/HARDWARE_AND_NETWORK/NMOS.Server`
 
-<!-- smoke:sig 6d68f56c9537 since 2026-10-30 12:51 EDT -->
+<!-- smoke:sig dcf06a7a5a06 since 2026-10-30 12:51 EDT -->
