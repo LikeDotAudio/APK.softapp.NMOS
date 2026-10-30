@@ -1,0 +1,24 @@
+# Principles — NMOS.Server
+
+What the two NMOS pages keep, each with the code that keeps it. Ecosystem rules are the root's —
+[Soft Apps](../../../../../../../Documentation/%F0%9F%8F%9BPhilosophy/Soft%20Apps/readme.Soft%20Apps.md),
+[Refusal over fabrication](../../../../../../../Documentation/%F0%9F%8F%9BPhilosophy/Doctrine/readme.Refusal%20over%20fabrication.md) — cited, not copied.
+
+| Principle | Kept by |
+|---|---|
+| **Discovered, never declared.** An NMOS API describes itself, so the crawl walks the arrays each level answers; the seed port list is the only transcription and any address can be typed in. | `crawler.html` header; `SEED_PORTS` (:517), `crawl()` (:769), `enter()` (:851) |
+| **Don't trust one side of a pointer.** A Sender's `device_id` wins over a Device's `senders` array (the bridge registers devices with empty arrays). | `crawler.html` header; `join()` (:933) |
+| **Bounded, then stop.** A request budget (default 400, floor 20) and per-request timeouts; IS-05 per-sender folders are counted, not entered, unless `deep` is ticked. | `state.budget` (`crawler.html:655`, :778), `touch()` (:659), `POLL_TIMEOUT_MS` (:621) |
+| **Keep going on an error.** A failed port is recorded as a test point and the walk moves on; a CORS rejection is told apart from a dead port by a `no-cors` retry. | `touch()` (`crawler.html:659`); `probeJson()` (`bridge.html:726`) |
+| **Count only what is measured.** Three links of the bridge chain are measured live; the catalog has no API, so the page states the bridge's rules there and no number. Losses are named lists, not a lamp. | `bridge.html` header; `readAll()` (:765), `UNREAD` (:509) |
+| **Ask the bus the bridge's own question.** The browser takes the bridge's `SUBSCRIPTIONS` verbatim and caps what it remembers, saying when the cap is hit. | `SUBSCRIPTIONS` (`bridge.html:490`), `MAX_TOPICS` (:503), `connectBus()` (:827) |
+| **One front door, owned by the OS.** This folder holds pages; the OS NMOS and NMOS Bridge windows frame them, and this repo's launcher entry is a route to the OS window. | `display.json` `route`; `PODS/POD.THIN/OS/NMOS/display.json` |
+
+## Where it does not hold
+
+- **Transcribed by hand, checked by nothing.** `SEED_PORTS` and the bridge's port constants (`bridge.html:462`–`469`)
+  copy `PODS/POD.protocols/PROTOCOL.discovery.NMOS/Docker/docker-compose.yml`; `UNREAD` and `leafMeaning()` copy the
+  bridge's `element.rs`. A change there is not noticed here.
+- **The palette tones are held by hand** against `contracts/tokens/state.json`; the census that enforced them was deleted
+  (comment at the top of `bridge.html`'s `<style>`).
+- **Loopback only.** The stack publishes every port on `127.0.0.1`, so the pages work only in a browser on the bench.
