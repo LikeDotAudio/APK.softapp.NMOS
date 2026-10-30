@@ -45,3 +45,7 @@ The principles the code follows, and where it shows them:
 - **Where it does not hold:**
   - `index.html` / `src/types.ts` probe ports `8010–8014`, but `PODS/POD.protocols/PROTOCOL.discovery.NMOS/Docker/docker-compose.yml` publishes `3208–3218` (+ `10641`, `5000`, `5001`); against the real stack the status page shows every port offline and zero nodes. The manifest's description ("registrants → register → readers … three views on one page") describes a page that is not this `index.html`; the crawler and bridge comments also still describe `index.html` as the five-container server page.
   - `bridge.html`'s `MQTT_LIB_CANDIDATES` (`../../APK:FrontEnd/…`, `../../APK:OS/…`, `../AUDIO/AUDIO.SampleAndPlay/…`) resolve to no file in this checkout after the Softapps regrouping.
+
+<!-- wiki:smoke -->
+**Smoke test** — ✅ PASS 2/2 since 2026-10-30 12:51 EDT — [results](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md)
+<!-- /wiki:smoke -->
