@@ -65,8 +65,8 @@
 <title>🌉 NMOS Bridge</title>
 <style>
   /* THE THREE TONES ARE NOT THIS PAGE'S TO PICK, AND HERE THAT IS A HARDER
-     RULE THAN IT IS NEXT DOOR. `index.html` and `crawler.html` are standards
-     browsers, ruled PALETTE_NOT_STATE. This page is not: `.dot.ok`, `.dot.live`,
+     RULE THAN IT IS NEXT DOOR. `crawler.html` is a standards browser, ruled
+     PALETTE_NOT_STATE. This page is not: `.dot.ok`, `.dot.live`,
      `.dot.down` and `.dot.declared` below are token WORDS, put on a node to
      answer "is that thing there" about this bench -- did the broker answer, is
      the node held in the registry, is this element live or only declared. So
@@ -90,7 +90,8 @@
      with nothing watching.
 
      IT SHIPPED WITH THE FOURTH GREEN ANYWAY. This comment used to read "the
-     palette is index.html's, unchanged", and it was: index.html's palette as it
+     palette is index.html's, unchanged" (the status page, since removed by
+     PLAN-3417.01), and it was: that page's palette as it
      stood the hour before PLAN-627.01 repaired it. `--good` was `#3fb950`,
      10.35 dE from the token's green, copied out of a sibling that was under a
      live plan at the time. PLAN-794.01. Change these only when the token
@@ -469,13 +470,17 @@ const BUS_WS_PORT = 9001;
 const POLL_MS = 5000;
 
 /* The vendored mqtt client, in the order the portal itself resolves it. The
-   page is served from the portal root two ways — server.py on a checkout, the
-   Storage-Portal nginx on :8080 — and both serve all three of these; the list
-   is what survives one of them being reorganised.  */
+   page is served at /APK:Softapps/HARDWARE_AND_NETWORK/NMOS.Server/ by the OS
+   server (server.py: /engine/* and /FrontEnd/* are one mount) and by the
+   Frontend-Assets nginx (/engine/, /FrontEnd/, /APK:FrontEnd/, /APK:OS/ — see
+   WEB.Frontend-Assets/Docker/nginx.conf). Root-anchored, so a Softapps
+   regrouping cannot break them the way the old '../../APK:FrontEnd/…' paths
+   broke; the same list AUDIO.PitchClass-SongAnalyzer's busLink.js uses. */
 const MQTT_LIB_CANDIDATES = [
-  '../../APK:FrontEnd/vendor/mqtt.min.js',
-  '../../APK:OS/vendor/mqtt.min.js',
-  '../AUDIO/AUDIO.SampleAndPlay/vendor/mqtt.min.js'
+  '/engine/vendor/mqtt.min.js',
+  '/FrontEnd/vendor/mqtt.min.js',
+  '/APK:FrontEnd/vendor/mqtt.min.js',
+  '/APK:OS/vendor/mqtt.min.js'
 ];
 
 /* What the bridge subscribes to. `SUBSCRIPTIONS` in bridge/src/element.rs,
@@ -716,7 +721,7 @@ function topicMeaning(parsed, topic) {
 
 /* One read, four outcomes kept apart. A CORS rejection and a dead port throw
    the same TypeError, so the no-cors retry is what tells "answered but not
-   readable" from "nothing there" — the same probe index.html uses, and for the
+   readable" from "nothing there" — the same probe crawler.html uses, and for the
    same reason: a listening socket is not a working API. */
 async function probeJson(url) {
   try {
@@ -1496,7 +1501,7 @@ function draw() {
 /* ------------------------------------------------------------------ shell */
 
 /* The view is in the address, so a window opened at `#/elements` opens on the
-   elements — the same arrangement index.html and the Scanalyzer displays use. */
+   elements — the same arrangement the Scanalyzer displays use. */
 const VIEWS = ['bridge', 'elements', 'bus'];
 
 function showView(name) {

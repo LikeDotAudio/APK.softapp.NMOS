@@ -19,7 +19,7 @@ A standalone Git repository mounted at `PODS/POD.THIN/Softapps/HARDWARE_AND_NETW
 | Page | What it does | Addresses it uses |
 |---|---|---|
 | `crawler.html` | Points at a host, asks every seed port for `/x-nmos/`, walks whatever answers down to the resources, and collates them. Views: Lists, Map, Test points, Testing (the AMWA testing tool's own catalogue, read from `:5000`). `deep` follows IS-05 per-sender folders; a request budget (default 400) is the backstop. Host, ports and `deep` are remembered in LocalStorage (`apk.nmos.crawler.*`). | Seeds `127.0.0.1` ports `3208–3213, 3215–3218, 10641, 5000, 5001` (any port can be typed in) |
-| `bridge.html` | Draws `APK-NMOS-Bridge` end to end: DataBus → the bridge's catalog rules (transcribed from the bridge's `element.rs` / `discovered.rs`) → its Node API → the registry, with the two gaps listed by name. Polls every 5 s. | Node API `127.0.0.1:3218`, Query `:3211`, broker WebSocket `:9001`; `mqtt.min.js` loaded from a list of vendored paths |
+| `bridge.html` | Draws `APK-NMOS-Bridge` end to end: DataBus → the bridge's catalog rules (transcribed from the bridge's `element.rs` / `discovered.rs`) → its Node API → the registry, with the two gaps listed by name. Polls every 5 s. | Node API `127.0.0.1:3218`, Query `:3211`, broker WebSocket `:9001`; `mqtt.min.js` from the root-anchored vendor mounts (`/engine/`, `/FrontEnd/`, `/APK:FrontEnd/`, `/APK:OS/`) |
 
 The status page (`index.html` + its TypeScript in `src/`/`dist/`) was removed by PLAN-3417.01. It probed ports `8010–8014`, which the stack does not publish, so it showed every port offline and zero nodes against the real bench; the crawler covers every port it meant to. Its IS-05 and IS-07 clients had never been called.
 
@@ -44,7 +44,7 @@ The principles the code follows, and where it shows them:
 - **Keep going on an error.** The crawler records a failed port as a test point and moves on. — `crawler.html`
 - **One front door, owned by the OS.** This folder holds pages; the windows that show them are OS windows, and its own launcher entry is a route to one of them, so a user looking for NMOS finds one place. — `display.json` (`route`), `PODS/POD.THIN/OS/NMOS/display.json`
 - **Where it does not hold:**
-  - `bridge.html`'s `MQTT_LIB_CANDIDATES` (`../../APK:FrontEnd/…`, `../../APK:OS/…`, `../AUDIO/AUDIO.SampleAndPlay/…`) resolve to no file in this checkout after the Softapps regrouping.
+  - The crawler's `SEED_PORTS` and the bridge's port constants are transcribed from the NMOS stack's compose file by hand; nothing checks them against it.
 
 <!-- wiki:smoke -->
 **Smoke test** — ✅ PASS 2/2 since 2026-10-30 12:51 EDT — [results](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md)
