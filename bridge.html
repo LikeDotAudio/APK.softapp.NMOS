@@ -442,6 +442,7 @@
 </main>
 
 <script src="/FrontEnd/shared/apk-bus.js"></script>
+<script src="bench-endpoints.js"></script>
 <script>
 "use strict";
 
@@ -456,9 +457,32 @@
    ====================================================================== */
 
 const HOST = '127.0.0.1';
-const NODE_PORT = 3218;                                   // bridge/config.ini
-const REGISTRY_QUERY = 3211;                              // IS-04 Query API
-const REGISTRY_REGISTRATION = 3210;                       // IS-04 Registration API
+/* THE PORTS ARE THE BENCH'S (2026-10-30, owner decision): read once from
+   DockTor's label list via WEB.OsApi `/api/os/endpoints` (bench-endpoints.js)
+   — the bridge's Node API row, the Query and Registration rows NMOS-Dev
+   declares. The numbers below are the FALLBACK for a 503 (DockTor
+   unreachable) or a list with no NMOS rows, and the page says which it used. */
+const FALLBACK_PORTS = { node: 3218, query: 3211, registration: 3210 };   // bridge/config.ini, NMOS compose
+let NODE_PORT = FALLBACK_PORTS.node;
+let REGISTRY_QUERY = FALLBACK_PORTS.query;
+let REGISTRY_REGISTRATION = FALLBACK_PORTS.registration;
+let BENCH_SOURCE = { source: 'fallback', detail: 'not asked yet' };
+
+/* Which port list the page is drawing from, said every time. */
+function benchSay() {
+  return BENCH_SOURCE.source === 'docktor' ? 'ports from DockTor'
+    : `ports: fallback (${BENCH_SOURCE.detail || 'no answer'})`;
+}
+
+function adoptBench(result) {
+  BENCH_SOURCE = result;
+  if (result.source !== 'docktor') return false;
+  const b = result.bench;
+  NODE_PORT = b.bridgeNode || FALLBACK_PORTS.node;
+  REGISTRY_QUERY = b.query || FALLBACK_PORTS.query;
+  REGISTRY_REGISTRATION = b.registration || FALLBACK_PORTS.registration;
+  return true;
+}
 /* The IS-04 version is the BRIDGE's, read off /x-catalog `api_version` once it
    answers; 'v1.3' is only the fallback for a bridge that has not (nmos.rs). */
 const API_VERSION_FALLBACK = 'v1.3';
@@ -466,7 +490,7 @@ const apiVersion = () => (state.catalog && state.catalog.api_version) || API_VER
 const nodeBase = () => `http://${HOST}:${NODE_PORT}/x-nmos/node/${apiVersion()}`;
 const queryBase = () => `http://${HOST}:${REGISTRY_QUERY}/x-nmos/query/${apiVersion()}`;
 const POLL_MS = 5000;
-const CATALOG_URL = `http://${HOST}:${NODE_PORT}/x-catalog`;
+const catalogUrl = () => `http://${HOST}:${NODE_PORT}/x-catalog`;
 const CATALOG_SCHEMA = 'apk.audio/nmos-bridge-catalog@1';   // bridge/src/catalog.rs DECISIONS_SCHEMA
 
 /* An upper bound on what this page will remember. A bare-metal telemetry burst
@@ -625,7 +649,7 @@ async function readAll() {
   const jobs = [];
 
   /* The catalog FIRST: it names the IS-04 version every read below uses. */
-  const catalogRead = await probeJson(CATALOG_URL);
+  const catalogRead = await probeJson(catalogUrl());
   state.catalogState = catalogRead.state;
   state.catalog = catalogRead.state === 'ok' ? catalogRead.body : null;
 
@@ -848,7 +872,7 @@ function drawCatalog() {
       <div class="box-head">
         <span class="name">the catalog</span>
         <span class="badge ${ok ? 'good' : 'warn'}">${ok ? 'published' : state.catalogState === 'ok' ? 'unknown schema' : 'not read'}</span>
-        <span class="addr">${esc(CATALOG_URL)}</span>
+        <span class="addr">${esc(catalogUrl())}</span>
       </div>
       <div class="box-what">
         State inside the bridge process, as the bridge publishes it (<code>Catalog::decisions()</code>).
@@ -1330,6 +1354,7 @@ function drawStamp() {
   const held = registryHeld();
   parts.push(held ? `${held.size} registered` : 'registry unread');
   parts.push(bus.status === 'open' ? `${bus.topics.size} topics` : 'bus unread');
+  parts.push(benchSay());
   document.getElementById('stamp').textContent =
     `${parts.join(' · ')} · ${new Date().toLocaleTimeString()}`;
 }
@@ -1373,7 +1398,13 @@ document.querySelectorAll('.views button').forEach(button => {
 });
 window.addEventListener('hashchange', () => showView(viewFromHash()));
 
+let benchAsked = false;
 async function cycle() {
+  if (!benchAsked) {
+    benchAsked = true;
+    adoptBench(window.NmosBench ? await window.NmosBench.load()
+      : { source: 'fallback', detail: 'bench-endpoints.js did not load' });
+  }
   await readAll();
   syncSubscriptions();
   draw();

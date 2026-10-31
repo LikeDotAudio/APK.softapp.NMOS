@@ -30,7 +30,7 @@ Checked by hand against the running stack: the NMOS Query API (`127.0.0.1:3211/x
 
 ## Not automated
 
-- No check that `SEED_PORTS` / the bridge page's port constants match the NMOS compose file.
+- The fallback ports (used only when `/api/os/endpoints` answers 503) are not checked against the NMOS compose.
 
 ## Delivered from the 2026-10-30 audit
 
@@ -53,3 +53,10 @@ Checked by hand against the running stack: the NMOS Query API (`127.0.0.1:3211/x
   presence verdicts and subscriptions are the bridge's (which calls `apkaudio_contracts::discovery_presence` and the
   `topics` builders); `test/bridge.test.js` fails if `lastOnline`, a root constant or a filter literal returns.
 - **IS-04 version from the publisher** — `bridge.html` reads `api_version` off `/x-catalog` (fallback `v1.3`).
+- **Bench ports from DockTor** (owner decision: via DockTor) — new `bench-endpoints.js` reads WEB.OsApi
+  `GET /api/os/endpoints` (DockTor's label list) and takes the `PROTOCOL.discovery.NMOS` rows: the crawler seeds its
+  ports and marks the bridge's from them, `bridge.html` takes the Node (bridge), Query and Registration ports; the
+  copied ports are only the fallback for a 503 / no NMOS rows, and each page says which it used. The AMWA tool's
+  5000/5001 and in-network DUT addresses stay (kept by design: DockTor publishes no rows for them). Verified:
+  `node --test test/*.test.js` 10 pass (fixture `test/fixtures/api_os_endpoints.json` in the relay's shape). Live
+  once Frontend-Assets is rebuilt and DockTor/OsApi serve the list.

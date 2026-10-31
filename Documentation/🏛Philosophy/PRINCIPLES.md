@@ -16,8 +16,8 @@ What the two NMOS pages keep, each with the code that keeps it. Ecosystem rules 
 
 ## Where it does not hold
 
-- **Ports transcribed by hand.** `SEED_PORTS` and the bridge page's Node/registry ports copy
-  `PODS/POD.protocols/PROTOCOL.discovery.NMOS/Docker/docker-compose.yml`; nothing browser-readable publishes them yet.
+- **Fallback ports are still copied.** The bench's ports come from DockTor (`bench-endpoints.js`); the copied
+  `FALLBACK_SEED_PORTS` / `FALLBACK_PORTS` answer only when that relay is down, and the page says so.
   The catalog rules are NOT copied any more: `bridge.html` renders the bridge's `/x-catalog` (held by
   `test/bridge.test.js`). `UNREAD` is prose about the families the bridge does not read.
 - **The palette tones are held by hand** against `contracts/tokens/state.json`; the census that enforced them was deleted

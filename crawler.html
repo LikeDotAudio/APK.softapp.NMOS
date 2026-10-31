@@ -503,22 +503,38 @@
   </section>
 </main>
 
+<script src="bench-endpoints.js"></script>
 <script>
 "use strict";
 
 /* ---------------------------------------------------------------- the bench
 
-   THE ONE TRANSCRIPTION IN THIS FILE. Every port
+   THE PORTS COME FROM THE BENCH (2026-10-30, owner decision): DockTor's label
+   list, relayed by WEB.OsApi at /api/os/endpoints and read by
+   bench-endpoints.js — the ports the NMOS stack declares on its own container.
+   The list below is the FALLBACK, used only when that relay does not answer
+   (503: DockTor unreachable) or carries no NMOS rows; it was transcribed from
    `APK:PODS/Server:Discovery:NMOS/Docker/docker-compose.yml` publishes on loopback,
    including the four that carry no `/x-nmos/` at all — the WebSocket pair, the
    sandbox and the testing tool. They are seeded ANYWAY: "this port has no NMOS
    surface" is an answer to the question the crawler asks, and leaving them out
    would make the absence invisible rather than reported. */
-const SEED_PORTS = [3208, 3209, 3210, 3211, 3212, 3213, 3215, 3216, 3217, 3218, 10641, 5000, 5001];
+const FALLBACK_SEED_PORTS = [3208, 3209, 3210, 3211, 3212, 3213, 3215, 3216, 3217, 3218, 10641, 5000, 5001];
+let SEED_PORTS = FALLBACK_SEED_PORTS;
+let BENCH_SOURCE = { source: 'fallback', detail: 'not asked yet' };
 
 /* Ours, so it can be marked. The bridge publishes the DataBus as an IS-04 node;
    everything else on this bench is the specification's own furniture. */
-const OURS_PORTS = new Set([3218]);
+let OURS_PORTS = new Set([3218]);                 // fallback; the bench's bridge row replaces it
+
+/* Take the bench's own word for the ports, once, before the first crawl. */
+function adoptBench(result) {
+  BENCH_SOURCE = result;
+  if (result.source !== 'docktor') return false;
+  SEED_PORTS = result.bench.ports;
+  if (result.bench.bridgeNode) OURS_PORTS = new Set([result.bench.bridgeNode]);
+  return true;
+}
 
 /* The AMWA testing tool, and the bench addresses a RUNNER INSIDE IT can reach.
    Keyed by the tool's own api_key, which is what `hidden_tests` names. A key
@@ -1835,8 +1851,17 @@ $('collapse').addEventListener('click', () => {
   document.querySelectorAll('.list').forEach(l => { shut.add(l.dataset.list); l.classList.add('shut'); });
 });
 
-recall();
-crawl();
+/* The bench's port list first (bench-endpoints.js), then the walk. A typed or
+   remembered port list still wins over both. */
+(async () => {
+  adoptBench(window.NmosBench ? await window.NmosBench.load()
+    : { source: 'fallback', detail: 'bench-endpoints.js did not load' });
+  $('ports').title = BENCH_SOURCE.source === 'docktor'
+    ? 'Seeded from the ports the NMOS stack declares (DockTor, /api/os/endpoints)'
+    : `Seeded from the fallback list — ${BENCH_SOURCE.detail || 'no answer'}`;
+  recall();
+  crawl();
+})();
 </script>
 </body>
 </html>

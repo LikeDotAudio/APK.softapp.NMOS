@@ -19,14 +19,14 @@ Two read-only browser pages over the bench's NMOS stack. `crawler.html` (1.8k li
 ## Scorecard
 | Category | Score (0–3) | Finding |
 |---|---|---|
-| Coupling & Cohesion | 2 | The bridge's rules and API version come from its `/x-catalog`; the seed and Node/registry ports are still transcribed from the NMOS compose file. |
+| Coupling & Cohesion | 3 | Rules and API version from the bridge's `/x-catalog`; bench ports from DockTor's label list (`/api/os/endpoints`), the copied ports only a 503 fallback. |
 | Boundary Integrity | 3 | It speaks the standard IS-04 APIs and the bridge's own `/x-catalog`, read-only, under request budgets and timeouts; it parses no topics itself. |
 | Duplication Control | 3 | No copy of the bridge's rules, no private mqtt loader, no topic roots. |
 | Testing & Contracts | 2 | `node --test test/*.test.js` runs the page's script against a recorded `/x-catalog`; the bridge pins the shape in Rust. No live end-to-end test. |
-| Change management | 2 | The catalog document is versioned (`schema`), the IS-04 version is the bridge's; the ports can still drift silently. |
+| Change management | 3 | The catalog document is versioned (`schema`), the IS-04 version is the bridge's, and the ports are the bench's own declaration; each page says which source it drew. |
 Score key: 3 meets the standard · 2 minor gaps · 1 significant gaps · 0 absent / violated.
 
 ## Findings
 1. **Good: discovered, never declared, and bounded.** The crawler walks whatever each NMOS level returns, with a request budget (default 400) and per-request timeouts. It records a failed port as a test point and keeps going (`crawler.html` header, `state.budget`).
 2. **Good: renders the supplier's decisions.** `bridge.html` reads the bridge's `/x-catalog` and decides nothing; `test/bridge.test.js` holds it there.
-3. **Coupling: transcribed addresses.** `SEED_PORTS`, `OURS_PORTS`, `TESTING_PORT`, `FACADE_PORT`, `DUT` (`crawler.html`) and `NODE_PORT`, `REGISTRY_QUERY`/`REGISTRATION` (`bridge.html`) are copied from the NMOS stack's compose file. Nothing a browser can read publishes them: the stack's ports now ride as DockTor `audio.apk.endpoint.*` labels on NMOS-Dev, which no browser-facing API serves. Needs owner — decide which service serves the bench description to browsers (e.g. a DockTor/OsApi endpoints route); any port can still be typed into the crawler.
+3. **Kept by design — the AMWA testing tool's own addresses.** `TESTING_PORT`/`FACADE_PORT` (5000/5001) and `DUT` (hosts inside the suite's network) stay in `crawler.html`: DockTor deliberately publishes no rows for them (somebody else's specification, `EXCLUDED_PORTS`), and `DUT` names addresses only the suite can reach.

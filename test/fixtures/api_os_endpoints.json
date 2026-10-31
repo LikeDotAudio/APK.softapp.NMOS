@@ -1,0 +1,10 @@
+[
+  {"container": "NMOS-Dev", "stack": "PROTOCOL.discovery.NMOS", "kind": "open", "url": "http://localhost:3211/x-nmos/query/v1.3/", "label": "NMOS IS-04 Query API", "purpose": "The consolidated NMOS workbench", "running": true},
+  {"container": "NMOS-Dev", "stack": "PROTOCOL.discovery.NMOS", "kind": "open", "url": "http://localhost:3210/x-nmos/registration/v1.3/", "label": "NMOS IS-04 Registration API", "purpose": "The consolidated NMOS workbench", "running": true},
+  {"container": "NMOS-Dev", "stack": "PROTOCOL.discovery.NMOS", "kind": "copy", "url": "ws://localhost:3213/", "label": "NMOS IS-04 Query WebSocket", "purpose": "The consolidated NMOS workbench", "running": true},
+  {"container": "NMOS-Dev", "stack": "PROTOCOL.discovery.NMOS", "kind": "open", "url": "http://localhost:10641/x-nmos/system/v1.0/", "label": "NMOS IS-09 System API", "purpose": "The consolidated NMOS workbench", "running": true},
+  {"container": "NMOS-Dev", "stack": "PROTOCOL.discovery.NMOS", "kind": "open", "url": "http://localhost:3212/x-nmos/node/v1.3/self", "label": "NMOS IS-04 Node API", "purpose": "The consolidated NMOS workbench", "running": true},
+  {"container": "NMOS-Dev", "stack": "PROTOCOL.discovery.NMOS", "kind": "open", "url": "http://localhost:3218/x-nmos/node/v1.3/self", "label": "NMOS IS-04 Node API (DataBus bridge)", "purpose": "The consolidated NMOS workbench", "running": true},
+  {"container": "Ember-Provider", "stack": "PROTOCOL.DEV.EMBER", "kind": "copy", "url": "ember+s101://localhost:9000", "label": "Ember+ provider (S101)", "purpose": "Ember+ provider", "running": true},
+  {"container": "Plugin-PTP", "stack": "PLUGIN.PTP", "kind": "copy", "url": "mqtt://127.0.0.1:1883/APK.audio/x", "label": "", "purpose": "PTP clocks", "running": false}
+]
