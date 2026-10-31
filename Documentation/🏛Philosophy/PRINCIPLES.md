@@ -12,7 +12,7 @@ What the two NMOS pages keep, each with the code that keeps it. Ecosystem rules 
 | **Keep going on an error.** A failed port is recorded as a test point and the walk moves on; a CORS rejection is told apart from a dead port by a `no-cors` retry. | `touch()` (`crawler.html:659`); `probeJson()` (`bridge.html:726`) |
 | **Count only what is measured.** Three links of the bridge chain are measured live; the catalog has no API, so the page states the bridge's rules there and no number. Losses are named lists, not a lamp. | `bridge.html` header; `readAll()` (:765), `UNREAD` (:509) |
 | **Ask the bus the bridge's own question.** The browser takes the bridge's `SUBSCRIPTIONS` verbatim and caps what it remembers, saying when the cap is hit. | `SUBSCRIPTIONS` (`bridge.html:490`), `MAX_TOPICS` (:503), `connectBus()` (:827) |
-| **One front door, owned by the OS.** This folder holds pages; the OS NMOS and NMOS Bridge windows frame them, and this repo's launcher entry is a route to the OS window. | `display.json` `route`; `PODS/POD.THIN/OS/NMOS/display.json` |
+| **One front door, owned by the OS.** This folder holds pages; the OS NMOS and NMOS Bridge windows frame them, and this repo's Launch Pad tile is generated from the OS display, a route to its window. | `PODS/POD.THIN/OS/NMOS/display.json` `launcher`; `launcher_mirrors()` in `WEB.OsApi/SRC/server.py` |
 
 ## Where it does not hold
 

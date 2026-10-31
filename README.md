@@ -1,6 +1,6 @@
 # NMOS.Server
 
-> 🗼 **NMOS Server** — two browser pages over the bench's NMOS stack (`PODS/POD.protocols/PROTOCOL.discovery.NMOS`): a crawler that walks every `/x-nmos/` surface (framed by the OS **NMOS** window) and a drawing of the APK NMOS Bridge (framed by the OS **NMOS Bridge** window). Its own launcher entry is a route to the OS NMOS window. Where every NMOS piece lives, and which one is the registry view, is the "Where NMOS lives" section of `PODS/POD.protocols/PROTOCOL.discovery.NMOS/README.md`.
+> 🗼 **NMOS Server** — two browser pages over the bench's NMOS stack (`PODS/POD.protocols/PROTOCOL.discovery.NMOS`): a crawler that walks every `/x-nmos/` surface (framed by the OS **NMOS** window) and a drawing of the APK NMOS Bridge (framed by the OS **NMOS Bridge** window). Its Launch Pad tile is generated from the OS NMOS display and opens that window. Where every NMOS piece lives, and which one is the registry view, is the "Where NMOS lives" section of `PODS/POD.protocols/PROTOCOL.discovery.NMOS/README.md`.
 
 ---
 
@@ -9,7 +9,7 @@
 * **Category**: `HARDWARE_AND_NETWORK` — launcher group `NMOS` › `Server`
 * **Pipeline Stage**: monitor — reads the NMOS registry, nodes and the bridge; writes nothing (see the IS-05 note below)
 * **Reads**: the NMOS docker stack's loopback ports, and (bridge page) the DataBus over MQTT-over-WebSocket
-* **Requires**: `display.json` `requires` = plugin `nmos`, service `broker` — the Launch Pad marks the entry while PLUGIN.NMOS is not alive
+* **Requires**: the OS NMOS display's `requires` = plugin `nmos` — the Launch Pad marks the tile while PLUGIN.NMOS is not alive
 
 ---
 
@@ -26,7 +26,7 @@ The status page (`index.html` + its TypeScript in `src/`/`dist/`) was removed by
 ---
 
 ## 🚀 Usage & Integration
-* **Web Portal Entry**: `display.json` carries `"route": "#/nmos-server"` — opening the entry opens the OS NMOS window (`PODS/POD.THIN/OS/NMOS`, id `NMOS_Server`), which frames `crawler.html`. `PODS/POD.THIN/OS/NMOS Bridge` frames `bridge.html`.
+* **Web Portal Entry**: no `display.json` here; `PODS/POD.THIN/OS/NMOS/display.json` names this folder as its `launcher`, and the generated tile carries `"route": "#/nmos-server"` — opening it opens the OS NMOS window (`PODS/POD.THIN/OS/NMOS`, id `NMOS_Server`), which frames `crawler.html`. `PODS/POD.THIN/OS/NMOS Bridge` frames `bridge.html`.
 * **Build**: none — both pages are plain HTML with inline scripts.
 * **Run**: open the pages from the portal (the NMOS stack publishes every port on `127.0.0.1` only, so the browser must be on the bench). The crawler and bridge pages are plain HTML with inline scripts.
 * **Tests**: none.
@@ -42,7 +42,7 @@ The principles the code follows, and where it shows them:
 - **Count only what is measured.** Three links of the bridge chain are measured; the catalog has no API, so the page states the bridge's *rules* there and never a number of its own. Losses are drawn as named lists, not a single "healthy" lamp. — `bridge.html` (header comment)
 - **Bounded, then stop.** Every crawl runs under a request budget and per-request timeouts; IS-05 per-sender folders are counted, not entered, unless asked. — `crawler.html` (`state.budget`, `deep`)
 - **Keep going on an error.** The crawler records a failed port as a test point and moves on. — `crawler.html`
-- **One front door, owned by the OS.** This folder holds pages; the windows that show them are OS windows, and its own launcher entry is a route to one of them, so a user looking for NMOS finds one place. — `display.json` (`route`), `PODS/POD.THIN/OS/NMOS/display.json`
+- **One front door, owned by the OS.** This folder holds pages; the windows that show them are OS windows, and its Launch Pad tile is generated from one of them (one source, no copy), so a user looking for NMOS finds one place. — `PODS/POD.THIN/OS/NMOS/display.json` (`launcher`)
 - **Where it does not hold:**
   - The crawler's `SEED_PORTS` and the bridge's port constants are transcribed from the NMOS stack's compose file by hand; nothing checks them against it.
 

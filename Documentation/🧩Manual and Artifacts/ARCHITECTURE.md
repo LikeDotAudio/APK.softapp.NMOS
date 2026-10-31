@@ -7,8 +7,10 @@
 | Launch Pad → **NMOS** › **Server**, or the OS **NMOS** window (`PODS/POD.THIN/OS/NMOS`) | `crawler.html` — every `/x-nmos/` surface on a host, walked and collated |
 | OS **NMOS Bridge** window (`PODS/POD.THIN/OS/NMOS Bridge`) | `bridge.html` — the APK NMOS Bridge drawn end to end |
 
-This repo's `display.json` carries `"route": "#/nmos-server"` and no page of its own (PLAN-3417.01); it
-`requires` plugin `nmos` and service `broker`, so the Launch Pad marks it while PLUGIN.NMOS is not alive. The
+This repo has no `display.json` (LOOSE-softapps-12-softapp-folders): its Launch Pad tile is generated from the OS
+display `PODS/POD.THIN/OS/NMOS/display.json`, which says `"launcher": "APK:Softapps/HARDWARE_AND_NETWORK/NMOS.Server"`.
+The walker (`launcher_mirrors()` in `PODS/POD.THIN/WEB.OsApi/SRC/server.py`) gives the tile that display's name, icon
+and `requires` (plugin `nmos`), and `"route": "#/nmos-server"`, so opening it opens the OS NMOS window. The
 pages need a browser on the bench: the NMOS stack publishes on `127.0.0.1` only.
 
 ## crawler.html
@@ -49,6 +51,5 @@ Views are in the address (`#/bridge`, `#/elements`, `#/bus`).
 |---|---|
 | `crawler.html` | The crawler, inline script and style |
 | `bridge.html` | The bridge drawing, inline script and style |
-| `display.json` | Launcher entry, a route to the OS NMOS window |
 
 Where every NMOS piece lives: "Where NMOS lives" in `PODS/POD.protocols/PROTOCOL.discovery.NMOS/README.md`.
