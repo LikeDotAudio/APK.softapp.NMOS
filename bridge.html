@@ -58,6 +58,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>🌉 NMOS Bridge</title>
+<link rel="stylesheet" href="/APK:OS/vendor/apk-contracts/apk-tokens.css">
 <style>
   /* THE THREE TONES ARE NOT THIS PAGE'S TO PICK, AND HERE THAT IS A HARDER
      RULE THAN IT IS NEXT DOOR. `crawler.html` is a standards browser, ruled
@@ -65,37 +66,30 @@
      `.dot.down` and `.dot.declared` below are token WORDS, put on a node to
      answer "is that thing there" about this bench -- did the broker answer, is
      the node held in the registry, is this element live or only declared. So
-     `--good`, `--warn` and `--bad` are the hexes of
-     `APK:PODS/APK:BareMetal/SRC/contracts/tokens/state.json`, hex for hex.
+     `--good`, `--warn` and `--bad` ARE the token: `var(--apk-state-*)` from
+     the shell's copy of contracts/generated/web/apk-tokens.css, linked above
+     (generated from contracts/tokens/state.json, held by `check.sh webtokens`).
 
-     AND NOTHING HOLDS THEM THERE ANY MORE -- said plainly, because the sentence
-     that stood here said the opposite. It named a census that asserted all
-     three hexes and refused a fourth colour near one, and that census was
-     deleted on 2026-09-10 along with the tree it lived in. The tones below are
-     correct today, checked by hand against the token above; what is gone is the
-     thing that would notice if they stopped being. A comment claiming an
-     enforcer that does not exist is worse than no comment: it is exactly the
-     believed ruling that let this page ship the fourth green in the first
-     place. PLAN-765.01.
+     THEY WERE HEXES COPIED BY HAND UNTIL PLAN-3434.01, with a comment here
+     saying so plainly: the census that once asserted them was deleted on
+     2026-09-10, and before that the page shipped a fourth green (`--good` was
+     `#3fb950`, 10.35 dE from the token's, copied out of a sibling that was under
+     a live plan at the time -- PLAN-794.01, PLAN-765.01). Reading the var is
+     what makes that mistake impossible rather than merely watched.
 
-     THE WORDS ARE THE SAME PROMISE. A page that follows three hexes perfectly
-     can still draw a word nobody agreed on, and this one did: four minted words
-     and a token word painted furniture grey. The two class shapes below were
-     brought onto the token's tones by PLAN-915.01 -- also by hand now, and also
-     with nothing watching.
-
-     IT SHIPPED WITH THE FOURTH GREEN ANYWAY. This comment used to read "the
-     palette is index.html's, unchanged" (the status page, since removed by
-     PLAN-3417.01), and it was: that page's palette as it
-     stood the hour before PLAN-627.01 repaired it. `--good` was `#3fb950`,
-     10.35 dE from the token's green, copied out of a sibling that was under a
-     live plan at the time. PLAN-794.01. Change these only when the token
-     changes. */
+     THE ACCENT IS THE BRAND'S. `--accent` is selection (the active view, a
+     hovered tool, the active filter) and `--ours` is the APK-NMOS-Bridge box,
+     the one thing on this page that is APK.audio's: both are `--apk-accent`.
+     `--ours` was #f0883e, a near copy of the brand orange; `--accent` was
+     #58a6ff, a blue that is not the brand's. That blue stays as `--nmos`,
+     the colour of the registry box only -- NMOS furniture, deliberately not
+     ours -- so the page still tells our service from theirs at a glance. */
   :root {
     --bg: #0d1117; --panel: #161b22; --sunk: #0b0f14; --line: #30363d;
     --ink: #c9d1d9; --dim: #8b949e; --white: #ffffff;
-    --accent: #58a6ff; --good: #2ea043; --warn: #d29922; --bad: #f85149;
-    --ours: #f0883e;
+    --accent: var(--apk-accent); --good: var(--apk-state-good);
+    --warn: var(--apk-state-kinda); --bad: var(--apk-state-dead);
+    --ours: var(--apk-accent); --nmos: #58a6ff;
   }
   * { box-sizing: border-box; }
   html, body { height: 100%; }
@@ -120,7 +114,7 @@
     padding: 5px 12px; border-radius: 6px; cursor: pointer; font-size: 12px;
     font-weight: 600; letter-spacing: .04em; text-transform: uppercase;
   }
-  .views button.active { color: var(--white); border-color: var(--accent); background: #1c2938; }
+  .views button.active { color: var(--white); border-color: var(--accent); background: var(--apk-accent-tint); }
   .tool {
     background: var(--sunk); color: var(--ink); border: 1px solid var(--line);
     padding: 5px 10px; border-radius: 6px; cursor: pointer; font-size: 12px;
@@ -187,7 +181,7 @@
 
   .box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
   .box.ours { border-color: var(--ours); }
-  .box.core { border-color: var(--accent); }
+  .box.core { border-color: var(--nmos); }
   /* The declared column. A dashed edge is the whole claim: nothing in this box
      was read off anything, so it must not look like the boxes that were. */
   .box.declared { border-style: dashed; }
