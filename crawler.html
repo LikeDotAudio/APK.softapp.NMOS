@@ -86,24 +86,19 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>🕸️ NMOS Crawler</title>
+<link rel="stylesheet" href="vendor/apk-contracts/apk-tokens.css">
 <style>
   /* THE THREE TONES ARE NOT THIS PAGE'S TO PICK. `--good`, `--warn` and `--bad`
-     are the hexes of `APK:PODS/APK:BareMetal/SRC/contracts/tokens/state.json`, hex
-     for hex, and every rgba below is that same hex written out. TWO SENTENCES,
-     and both hold: this is a standards browser rather than a renderer of this
-     bench's liveness, which is why it owes the token no word list and is not a
-     COPY; and its three tones ARE the token's, which is now CHECKED. It is
-     ruled PALETTE_IS_TOKEN in `check_state_words.py`, so a run asserts all
-     three hexes and refuses any fourth colour within 17 dE of one. It used to
-     be ruled PALETTE_NOT_STATE, where nothing looked -- and it shipped a fourth
-     green (`#3fb950`, 10.35 dE from the token's) in three spellings under that
-     ruling, which is what a believed ruling costs. PLAN-627.01 repaired the
-     green; PLAN-916.01 made the promise below enforceable.
-     Change these only when the token changes -- the lane now says so too. */
+     read the token itself (contracts/tokens/state.json, through the vendored
+     vendor/apk-contracts/apk-tokens.css that `check.sh webtokens` holds to its
+     source), and every tint below is `rgba(var(--apk-state-*-rgb), a)`. This is a
+     standards browser rather than a renderer of this bench's liveness, so it owes
+     the token no word list and is not a COPY -- but its three tones ARE the
+     token's, and now cannot drift from it (check.sh brand counts any spelling). */
   :root {
     --bg: #0d1117; --panel: #161b22; --sunk: #0b0f14; --line: #30363d;
     --ink: #c9d1d9; --dim: #8b949e; --white: #ffffff;
-    --accent: #58a6ff; --good: #2ea043; --warn: #d29922; --bad: #f85149;
+    --accent: #58a6ff; --good: var(--apk-state-good); --warn: var(--apk-state-kinda); --bad: var(--apk-state-dead);
     --ours: #f0883e; --wire: #a371f7;
   }
   * { box-sizing: border-box; }
@@ -232,11 +227,11 @@
     color: var(--dim); margin-left: 6px; white-space: nowrap;
   }
   .tag.ours { color: var(--ours); border-color: var(--ours); }
-  .tag.send { color: var(--good); border-color: rgba(46,160,67,.5); }
+  .tag.send { color: var(--good); border-color: rgba(var(--apk-state-good-rgb), .5); }
   .tag.recv { color: var(--wire); border-color: rgba(163,113,247,.5); }
   .tag.undir { color: var(--dim); border-color: var(--line); }
   .tag.dup  { color: var(--accent); border-color: rgba(88,166,255,.5); }
-  .tag.orph { color: var(--warn); border-color: rgba(210,153,34,.5); }
+  .tag.orph { color: var(--warn); border-color: rgba(var(--apk-state-kinda-rgb), .5); }
   .tag.cls  { color: var(--accent); border-color: rgba(88,166,255,.35); }
 
   /* Format and transport are the two facts that tell a reader what a sender
@@ -255,7 +250,7 @@
   .ico { margin-right: 5px; }
 
   .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--line); display: inline-block; margin-top: 5px; }
-  .dot.ok { background: var(--good); box-shadow: 0 0 5px rgba(46,160,67,.5); }
+  .dot.ok { background: var(--good); box-shadow: 0 0 5px rgba(var(--apk-state-good-rgb), .5); }
   .dot.warn { background: var(--warn); }
   .dot.bad { background: var(--bad); }
   .dot.idle { background: var(--line); }
@@ -342,7 +337,7 @@
   .map-hint { color: var(--dim); font-size: 11px; font-style: italic; margin-left: auto; }
 
   .down-panel {
-    background: rgba(248,81,73,.07); border: 1px solid var(--bad);
+    background: rgba(var(--apk-state-dead-rgb), .07); border: 1px solid var(--bad);
     border-radius: 10px; padding: 13px 15px; margin-bottom: 16px;
   }
   .down-panel strong { color: var(--bad); }
@@ -581,7 +576,7 @@ const LISTS = [
   { key: 'receivers',     icon: '📥', name: 'Receivers',     tint: '#f0883e', what: 'a thing that takes something in' },
   { key: 'sources',       icon: '🎚️', name: 'Sources',       tint: '#39c5cf', what: 'where the essence comes from' },
   { key: 'flows',         icon: '🌊', name: 'Flows',          tint: '#db61a2', what: 'the essence itself, described' },
-  { key: 'subscriptions', icon: '🔔', name: 'Subscriptions', tint: '#d29922', what: 'a WebSocket a controller opened' },
+  { key: 'subscriptions', icon: '🔔', name: 'Subscriptions', tint: 'var(--warn)', what: 'a WebSocket a controller opened' },
   { key: 'systems',       icon: '🌐', name: 'System',        tint: '#7ee787', what: 'IS-09 global configuration' }
 ];
 
@@ -619,7 +614,7 @@ const API_LOOK = {
   registration:   { icon: '📝', tint: 'var(--good)' },
   connection:     { icon: '🔗', tint: '#f0883e' },
   channelmapping: { icon: '🎛️', tint: '#39c5cf' },
-  events:         { icon: '⚡', tint: '#d29922' },
+  events:         { icon: '⚡', tint: 'var(--warn)' },
   system:         { icon: '🌐', tint: '#7ee787' }
 };
 const apiLook = (name) => API_LOOK[name] || { icon: '🧩', tint: '#8b949e' };
@@ -1244,7 +1239,7 @@ function paint() {
     ['🔌 ports asked', state.roots.length, '#79c0ff'],
     ['✅ with x-nmos', reached, 'var(--good)'],
     ['🧩 APIs', state.roots.reduce((n, r) => n + r.apis.length, 0), '#a371f7'],
-    ['📍 test points', state.points.length, '#d29922']
+    ['📍 test points', state.points.length, 'var(--warn)']
   ].concat(LISTS.filter(l => state.buckets[l.key])
     .map(l => [`${l.icon} ${l.name.toLowerCase()}`, state.buckets[l.key].length, l.tint]));
   $('vitals').innerHTML = vitals.map(([k, v, tint]) =>
@@ -1372,7 +1367,7 @@ function paintMap() {
                           ['sources', state.sourcesOf], ['flows', state.flowsOf]]
     .map(([k, m]) => `${iconFor(k)} <b>${(m.get(id) || []).length}</b>`).join('  ');
   let devicesBody = shown.map(dev => mbox('device', dev.id,
-      state.orphans.has(dev.id) ? '#d29922' : tintFor('devices'),
+      state.orphans.has(dev.id) ? 'var(--warn)' : tintFor('devices'),
       `${iconFor('devices')} ${label(dev.row)}`,
       state.orphans.has(dev.id) ? '⚠️ orphan — its node was not seen' : '',
       counts(dev.id), dev.id === map.device ? 'sel' : '')).join('');
