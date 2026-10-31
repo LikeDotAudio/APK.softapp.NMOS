@@ -6,8 +6,10 @@ None — two HTML files with inline scripts.
 
 ## Test
 
-No automated tests. Checked by hand against the running stack: the NMOS Query API (`127.0.0.1:3211/x-nmos/`)
-and the vendored `mqtt.min.js` paths answered 200 on 2026-10-30. The monorepo smoke run is in
+```sh
+node --test test/*.test.js     # 6 tests: bridge.html's script in a vm, fed test/fixtures/x-catalog.json
+```
+Checked by hand against the running stack: the NMOS Query API (`127.0.0.1:3211/x-nmos/`) answered 200 on 2026-10-30. The monorepo smoke run is in
 [SMOKE.md](../%F0%9F%A7%A9Manual%20and%20Artifacts/SMOKE.md).
 
 ## Ship
@@ -18,7 +20,9 @@ and the vendored `mqtt.min.js` paths answered 200 on 2026-10-30. The monorepo sm
   to `/srv/www/Softapps` (`/APK:Softapps`); Storage-Portal (`:8080`) proxies `/APK:Softapps/` to it (PLAN-3421.01).
 - **Where it lands**: `http://127.0.0.1:8080/APK:Softapps/HARDWARE_AND_NETWORK/NMOS.Server/crawler.html` and
   `…/bridge.html`, framed by the OS NMOS and NMOS Bridge windows.
-- **What it reads** ships elsewhere: the NMOS stack (`PODS/POD.protocols/PROTOCOL.discovery.NMOS`) and PLUGIN.NMOS.
+- **What it reads** ships elsewhere: the NMOS stack (`PODS/POD.protocols/PROTOCOL.discovery.NMOS`, whose bridge serves
+  `/x-catalog` from 0.2.0 — the page needs NMOS-Dev rebuilt), `/FrontEnd/shared/apk-bus.js` (WEB.Frontend-Assets) and
+  PLUGIN.NMOS.
 
 ## After an edit
 
@@ -26,5 +30,26 @@ and the vendored `mqtt.min.js` paths answered 200 on 2026-10-30. The monorepo sm
 
 ## Not automated
 
-- No check that `SEED_PORTS` / the bridge's port constants match the NMOS compose file.
-- No check that `UNREAD` / `leafMeaning()` match the bridge's `element.rs`.
+- No check that `SEED_PORTS` / the bridge page's port constants match the NMOS compose file.
+
+## Delivered from the 2026-10-30 audit
+
+- **The bridge publishes its catalog decisions; the JS copy of element.rs is deleted** — PROTOCOL.discovery.NMOS's
+  bridge (0.2.0) serves `GET :3218/x-catalog` (`Catalog::decisions()`: elements + topics, join verdicts per
+  presence topic, leaf meanings, subscriptions, IS-04 version). `bridge.html` renders it: `elementKey`,
+  `joinIngest`, `sightingOf`, `presenceOnline`, `leafMeaning`, the `LEAVES` table and the topic roots are gone; the
+  Bus→bridge gap is now "held by the catalog, not on the Node API". Part of the OS "NMOS Bridge" window (frames this
+  page). Verified: `node --test test/*.test.js` (6 pass); bridge `cargo test --locked` 109 pass. Live once the
+  coordinator rebuilds NMOS-Dev and WEB.Frontend-Assets.
+- **Tests** — new `test/bridge.test.js` + `test/fixtures/x-catalog.json`: the page's own script in a vm with a stub
+  DOM; asserts what it renders per topic is the catalog's word, that an unknown schema is not read, that every view
+  draws, and that no copy of the rules/roots/port returns.
+- **Shared bus helper** — the private four-path mqtt.js loader and `ws://host:9001` are gone; the page loads
+  `/FrontEnd/shared/apk-bus.js` and `APKBus.connect` (OS shell session when framed, else `oa_bus_url`, else origin
+  `/mqtt`, ws/wss by protocol). Subscriptions are the bridge's own (from `/x-catalog`).
+- **WS-05 broker seed** (from the SDK/contracts audit) — as above: no hard-coded 9001; `OS.busClient`/`oa_bus_url`/
+  `/mqtt` through APKBus.
+- **WS-06 no restated presence rule or topic roots** (from the SDK/contracts audit) — the page carries neither:
+  presence verdicts and subscriptions are the bridge's (which calls `apkaudio_contracts::discovery_presence` and the
+  `topics` builders); `test/bridge.test.js` fails if `lastOnline`, a root constant or a filter literal returns.
+- **IS-04 version from the publisher** — `bridge.html` reads `api_version` off `/x-catalog` (fallback `v1.3`).

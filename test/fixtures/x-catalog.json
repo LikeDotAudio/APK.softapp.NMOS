@@ -1,0 +1,54 @@
+{
+  "_": "The shape of the bridge's GET :3218/x-catalog (apkaudio-nmos-bridge Catalog::decisions(), schema apk.audio/nmos-bridge-catalog@1; its Rust test the_decisions_say_what_is_held_and_why_the_rest_is_not pins the same fields). Values are a small bench: one bare-metal element, one joined Dante box, one presence document nothing links to.",
+  "schema": "apk.audio/nmos-bridge-catalog@1",
+  "bridge_version": "0.2.0",
+  "api_version": "v1.3",
+  "subscriptions": [
+    "APK.audio/Discovery/+/+",
+    "APK.audio/System/Protocols/+/Device/#",
+    "APK.audio/System/BareMetal/#"
+  ],
+  "elements": [
+    {
+      "key": "BareMetal/HAL_Fader",
+      "label": "APK:audio:HAL_Fader",
+      "origin": "baremetal",
+      "direction": "source+destination",
+      "basis": "measured",
+      "evidence": "status",
+      "topics": ["APK.audio/System/BareMetal/HAL_Fader/command", "APK.audio/System/BareMetal/HAL_Fader/status"]
+    },
+    {
+      "key": "Discovery/dante/dante:00:0a:92:02:77:5b",
+      "label": "APK:audio:Discovery:dante:dante:00:0a:92:02:77:5b",
+      "origin": "discovery",
+      "direction": "source+destination",
+      "basis": "inferred",
+      "evidence": "status",
+      "topics": ["APK.audio/Discovery/dante/dante:00:0a:92:02:77:5b"]
+    }
+  ],
+  "discovery": [
+    {
+      "presence_topic": "APK.audio/Discovery/dante/dante:00:0a:92:02:77:5b",
+      "registerable": true,
+      "verdict": "registered",
+      "online": true,
+      "what": "Audinate DCM",
+      "prefixes": ["APK.audio/System/Protocols/dante/Device/Metro16-DANTE2AVB"]
+    },
+    {
+      "presence_topic": "APK.audio/Discovery/visa/visa:nobody",
+      "registerable": false,
+      "verdict": "not registerable — no presence_topic link points here",
+      "online": true,
+      "what": "",
+      "prefixes": []
+    }
+  ],
+  "leaves": [
+    { "leaf": "command", "direction": "destination", "evidence": "none" },
+    { "leaf": "status", "direction": "source", "evidence": "status" },
+    { "leaf": "*", "direction": "undirected", "evidence": "none" }
+  ]
+}

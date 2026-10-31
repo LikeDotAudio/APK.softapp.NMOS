@@ -18,40 +18,35 @@
   THE CHAIN IS THE PAGE, AND THREE OF ITS FOUR LINKS ARE MEASURED.
 
       DataBus  ──▶  the catalog  ──▶  Node API :3218  ──▶  registry :3210/:3211
-      (MQTT ws)     (not readable)     (measured)          (measured)
+      (MQTT ws)     (/x-catalog)       (measured)          (measured)
 
-  The catalog is the one that is not. It is state inside a Rust process with no
-  API in front of it, so the middle column states the RULES it applies —
-  transcribed from `bridge/src/element.rs`, cited line by line — and is drawn
-  in the declared style, never with a count of its own. A number in that column
-  would be this page inventing the thing it exists to check.
+  THE CATALOG IS PUBLISHED NOW (2026-10-30 audit). The bridge serves its own
+  decisions at `:3218/x-catalog` (`Catalog::decisions()` in
+  PROTOCOL.discovery.NMOS `bridge/src/catalog.rs`): every element it holds and
+  the topics it stands on, every presence topic its join knows with the verdict
+  on it, the meaning of each leaf it has seen, and the subscriptions it holds.
+  This page RENDERS that and decides nothing — it used to carry a JavaScript
+  copy of element.rs / discovered.rs (elementKey, joinIngest, sightingOf,
+  leafMeaning, presenceOnline, the topic roots), and that fork is deleted.
 
   THE TWO GAPS ARE THE WHOLE POINT. Bus → Node API is what the bridge decided
   not to publish; Node API → registry is what the registry did not take or has
   since garbage-collected. Both are drawn as named lists, never as a single
   "healthy" lamp, because each has a different cause and a different fix.
 
-  EVERY DERIVATION FROM A TOPIC IS A TRANSCRIPTION OF element.rs. `elementKey()`
-  below mirrors `observe_baremetal` and the Discovery key of `observe_sighting`,
-  and `leafMeaning()` mirrors `leaf_meaning`. That is a fork and it is a
-  deliberate one — the bridge publishes no "what would you do with this topic"
-  endpoint — so both carry the function name they copy. When element.rs changes,
-  this is what changes with it.
-
   A DISCOVERED DEVICE IS TWO DOCUMENTS (PLAN-3318.01). The Discovery topic holds
-  only lastOnline / lastOffline / lastDiscovered; identity lives under
-  System/Protocols/{proto}/Device/…, tied back by a `presence_topic` link. The
-  bridge registers a device only when that join knows what it is AND a presence
-  document says whether it is there, so `joinIngest()` / `sightingOf()` below
-  transcribe `bridge/src/discovered.rs` — and a presence document the join cannot
-  identify is NOT counted as an element the bridge lost.
+  only lastOnline / lastOffline / lastDiscovered; identity lives under the
+  hunter's Device/… prefix, tied back by a `presence_topic` link. Whether the
+  join can register one is the bridge's verdict, read off `/x-catalog`
+  `discovery[]`, and a presence document it cannot identify is NOT counted as
+  an element the bridge lost.
 
   ADDRESSES. :3218 and :3211 are 127.0.0.1 because docker-compose.yml publishes
   every port in that stack on loopback on purpose — an IS-05 Connection API is a
-  media router with no authentication in front of it. The BROKER is not: the bus
-  is `Storage-Broker`, published on every interface, so the websocket address is
-  the host this page came from on :9001, which is what every other bus reader in
-  this portal does (comMQTT/connectionPool.js).
+  media router with no authentication in front of it. The BROKER is found by the
+  shared softapp bus helper `/FrontEnd/shared/apk-bus.js` (WEB.Frontend-Assets):
+  the OS shell's own session when framed, else `oa_bus_url`, else the page
+  origin's `/mqtt` (ws/wss by protocol) — no port is guessed here.
 
   A DASH IS NOT A ZERO, ANYWHERE. A broker that never connected and a bus with
   nothing on it render identically as an empty list and only one of them is a
@@ -404,10 +399,10 @@
   <section class="view" id="view-bus">
     <h2>What it is listening to</h2>
     <p class="note">
-      Two subscriptions, and the twelve other topic families this bridge deliberately does not read.
-      The traffic below is this browser's own subscription to the same broker, on the same two
-      filters — so a topic here that has no element beside it is a message the bridge is seeing and
-      not publishing, and the reason is in the leaf vocabulary at the foot of this view.
+      The bridge's subscriptions (as its <code>/x-catalog</code> lists them), and the twelve other
+      topic families it deliberately does not read. The traffic below is this browser's own
+      subscription to the same broker, on the same filters; beside each topic is what the bridge
+      itself says it did with it — the element it folded it into, or the join's verdict.
     </p>
     <div id="bus-state"></div>
 
@@ -434,9 +429,9 @@
 
     <h2>The leaf vocabulary</h2>
     <p class="note">
-      A topic's last segment describes; everything above it names. This is
-      <code>leaf_meaning()</code> in <code>bridge/src/element.rs</code>, transcribed — the closed set
-      of segments known to be a statement rather than a name. An unknown last segment is still
+      A topic's last segment describes; everything above it names. These rows are the bridge's own
+      <code>leaf_meaning()</code> for every leaf it has seen, read off <code>/x-catalog</code>
+      <code>leaves[]</code> — not transcribed here. An unknown last segment is still
       stripped, so <code>PI/{host}/web/dashboard</code> yields the element <code>PI/{host}/web</code>.
     </p>
     <table>
@@ -446,6 +441,7 @@
   </section>
 </main>
 
+<script src="/FrontEnd/shared/apk-bus.js"></script>
 <script>
 "use strict";
 
@@ -463,38 +459,15 @@ const HOST = '127.0.0.1';
 const NODE_PORT = 3218;                                   // bridge/config.ini
 const REGISTRY_QUERY = 3211;                              // IS-04 Query API
 const REGISTRY_REGISTRATION = 3210;                       // IS-04 Registration API
-const API_VERSION = 'v1.3';                               // bridge/src/nmos.rs
-const NODE_BASE = `http://${HOST}:${NODE_PORT}/x-nmos/node/${API_VERSION}`;
-const QUERY_BASE = `http://${HOST}:${REGISTRY_QUERY}/x-nmos/query/${API_VERSION}`;
-const BUS_WS_PORT = 9001;
+/* The IS-04 version is the BRIDGE's, read off /x-catalog `api_version` once it
+   answers; 'v1.3' is only the fallback for a bridge that has not (nmos.rs). */
+const API_VERSION_FALLBACK = 'v1.3';
+const apiVersion = () => (state.catalog && state.catalog.api_version) || API_VERSION_FALLBACK;
+const nodeBase = () => `http://${HOST}:${NODE_PORT}/x-nmos/node/${apiVersion()}`;
+const queryBase = () => `http://${HOST}:${REGISTRY_QUERY}/x-nmos/query/${apiVersion()}`;
 const POLL_MS = 5000;
-
-/* The vendored mqtt client, in the order the portal itself resolves it. The
-   page is served at /APK:Softapps/HARDWARE_AND_NETWORK/NMOS.Server/ by the OS
-   server (server.py: /engine/* and /FrontEnd/* are one mount) and by the
-   Frontend-Assets nginx (/engine/, /FrontEnd/, /APK:FrontEnd/, /APK:OS/ — see
-   WEB.Frontend-Assets/Docker/nginx.conf). Root-anchored, so a Softapps
-   regrouping cannot break them the way the old '../../APK:FrontEnd/…' paths
-   broke; the same list AUDIO.PitchClass-SongAnalyzer's busLink.js uses. */
-const MQTT_LIB_CANDIDATES = [
-  '/engine/vendor/mqtt.min.js',
-  '/FrontEnd/vendor/mqtt.min.js',
-  '/APK:FrontEnd/vendor/mqtt.min.js',
-  '/APK:OS/vendor/mqtt.min.js'
-];
-
-/* What the bridge subscribes to. `SUBSCRIPTIONS` in bridge/src/element.rs,
-   verbatim — this browser takes the same filters so the two sides of the
-   comparison are asking the bus the same question. The middle one is the
-   identity half of a discovered device, read only through its link. */
-const SUBSCRIPTIONS = [
-  'APK.audio/Discovery/+/+',
-  'APK.audio/System/Protocols/+/Device/#',
-  'APK.audio/System/BareMetal/#'
-];
-const DISCOVERY_ROOT = 'APK.audio/Discovery/';
-const PROTOCOLS_ROOT = 'APK.audio/System/Protocols/';
-const BAREMETAL_ROOT = 'APK.audio/System/BareMetal/';
+const CATALOG_URL = `http://${HOST}:${NODE_PORT}/x-catalog`;
+const CATALOG_SCHEMA = 'apk.audio/nmos-bridge-catalog@1';   // bridge/src/catalog.rs DECISIONS_SCHEMA
 
 /* An upper bound on what this page will remember. A bare-metal telemetry burst
    is unbounded and a tab that holds every topic it ever saw is a leak dressed
@@ -521,17 +494,18 @@ const UNREAD = [
   ['APK.audio/Time/Mark · Tests/{suite}/{...path}', 'One clock tick and one test run. Neither is a box.']
 ];
 
-/* leaf_meaning(), bridge/src/element.rs. A fork, carried because the bridge
-   publishes no endpoint that would answer "what would you do with this topic". */
-const LEAVES = [
-  ['status',    'source — it earns a Sender',        'live (status)',  'The element emitting. Proof it is running.'],
-  ['telemetry', 'source — it earns a Sender',        'live (status)',  'The element emitting, at rate. Same proof.'],
-  ['command',   'destination — it earns a Receiver', 'none',           'The element being addressed. A widget wrote it, so it proves nothing about whether anything is listening.'],
-  ['control',   'destination — it earns a Receiver', 'none',           'Same.'],
-  ['enable',    'destination — it earns a Receiver', 'none',           'A sticky setpoint written by a widget. It proves a panel exists, not that the element is alive.'],
-  ['config',    'undirected',                        'declared (config)', 'A declaration and nothing more. Declared is not alive.'],
-  ['anything else', 'undirected',                    'none',           'Traffic about the element, so the element exists. Evidence of nothing else. The segment is still stripped.']
-];
+/* WHY each leaf means what it means — prose for a reader, keyed by leaf. The
+   MEANING itself (direction, evidence) is the bridge's, read off /x-catalog
+   `leaves[]`; a leaf the bridge reports that has no note here still renders. */
+const LEAF_NOTES = {
+  status: 'The element emitting. Proof it is running.',
+  telemetry: 'The element emitting, at rate. Same proof.',
+  command: 'The element being addressed. A widget wrote it, so it proves nothing about whether anything is listening.',
+  control: 'Same.',
+  enable: 'A sticky setpoint written by a widget. It proves a panel exists, not that the element is alive.',
+  config: 'A declaration and nothing more. Declared is not alive.',
+  '*': 'Traffic about the element, so the element exists. Evidence of nothing else. The segment is still stripped.'
+};
 
 /* --------------------------------------------------------------- escaping */
 /* Every label, topic and version below came off the wire — from a broker any
@@ -551,170 +525,52 @@ const all = (tags, key) => {
   return Array.isArray(value) ? value.map(String) : [];
 };
 
-/* ======================================================== element.rs, in JS
+/* ================================================= the bridge's decisions
 
-   `observe_discovery` and `observe_baremetal`, transcribed. Discovery names an
-   element in exactly two segments; bare metal names it in everything above the
-   last one, and a single segment with nothing above it is a leaf with no
-   element. Returning null is the honest answer for a topic outside both roots.
+   Everything below READS /x-catalog; nothing re-derives a rule. Null whenever
+   the catalog was not read, which is never the same as an empty catalog.
    ====================================================================== */
-function elementKey(topic) {
-  if (topic.startsWith(DISCOVERY_ROOT)) {
-    const rest = topic.slice(DISCOVERY_ROOT.length);
-    const cut = rest.indexOf('/');
-    if (cut <= 0) return null;
-    const protocol = rest.slice(0, cut);
-    const deviceId = rest.slice(cut + 1);
-    if (!protocol || !deviceId || deviceId.includes('/')) return null;
-    return { key: `Discovery/${protocol}/${deviceId}`, leaf: '', root: 'discovery' };
+const catalogOk = () => !!(state.catalog && state.catalog.schema === CATALOG_SCHEMA);
+
+/* topic -> { key, origin } for every topic an element the bridge holds stands on. */
+function catalogTopics() {
+  if (!catalogOk()) return null;
+  const index = new Map();
+  (state.catalog.elements || []).forEach(e => (e.topics || []).forEach(t => index.set(t, e)));
+  return index;
+}
+
+/* presence topic -> the join's verdict on it. */
+function catalogVerdicts() {
+  if (!catalogOk()) return null;
+  return new Map((state.catalog.discovery || []).map(d => [d.presence_topic, d]));
+}
+
+function leafRule(leaf) {
+  if (!catalogOk()) return null;
+  const rules = state.catalog.leaves || [];
+  return rules.find(r => r.leaf === leaf) || rules.find(r => r.leaf === '*') || null;
+}
+
+/* What the bridge says about one topic this tab saw: the element it folded it
+   into (and the leaf's meaning), or the join's verdict, or nothing. */
+function topicMeaning(topic) {
+  const index = catalogTopics();
+  const verdicts = catalogVerdicts();
+  if (!index || !verdicts) return null;
+  const verdict = verdicts.get(topic);
+  if (verdict) {
+    return { key: verdict.registerable ? (index.get(topic) || {}).key || '' : '', leaf: '',
+      says: verdict.registerable
+        ? `joined — ${verdict.what || 'identified'}, ${verdict.online ? 'online' : 'offline'}`
+        : verdict.verdict };
   }
-  if (topic.startsWith(BAREMETAL_ROOT)) {
-    const rest = topic.slice(BAREMETAL_ROOT.length);
-    const cut = rest.lastIndexOf('/');
-    if (cut <= 0) return null;
-    return { key: `BareMetal/${rest.slice(0, cut)}`, leaf: rest.slice(cut + 1), root: 'baremetal' };
-  }
-  return null;
-}
-
-/* ============================================= discovered.rs, in JS
-
-   The join between a hunter's identity and its presence. Field names are the
-   wire's, first present wins; `-`, `?` and `null` are "not said". Online is
-   lastOnline later than lastOffline and is never aged. Registerable wants a
-   make, a model, a class or a name, a link, AND a presence document.
-   ====================================================================== */
-const JOIN_LINK_LEAF = 'presence_topic';
-const JOIN_FIELDS = [
-  ['make',    ['make', 'manufacturer', 'vendor']],
-  ['model',   ['model']],
-  ['class',   ['deviceClass', 'device_class', 'device_type', 'host_type']],
-  ['name',    ['name', 'device', 'service']],
-  ['serial',  ['serial']],
-  ['address', ['address', 'addresses', 'resource', 'hostname', 'host']],
-  ['notes',   ['notes']]
-];
-const JOIN_LEAVES = new Set(JOIN_FIELDS.flatMap(([, leaves]) => leaves));
-
-const joined = {
-  links: new Map(),      // identity prefix -> presence topic
-  fields: new Map(),     // identity prefix -> Map(leaf -> value)
-  presence: new Map()    // presence topic -> online (boolean)
-};
-
-function joinScalar(raw) {
-  let text = typeof raw === 'string' ? raw.trim() : JSON.stringify(raw);
-  try { const v = JSON.parse(text); if (typeof v === 'string') text = v; } catch (e) { /* as written */ }
-  text = String(text).trim();
-  return (text === '-' || text === '?' || text === 'null') ? '' : text;
-}
-
-function presenceOnline(text) {
-  let doc;
-  try { doc = JSON.parse(text); } catch (e) { return null; }
-  if (!doc || typeof doc !== 'object' || !('lastOnline' in doc) || !('lastOffline' in doc)) return null;
-  const at = (k) => (typeof doc[k] === 'string' && !Number.isNaN(Date.parse(doc[k]))) ? Date.parse(doc[k]) : null;
-  const on = at('lastOnline');
-  const off = at('lastOffline');
-  if (on === null) return false;
-  return off === null || on > off;
-}
-
-function devicePrefixOk(path) {
-  if (!path.startsWith(PROTOCOLS_ROOT)) return false;
-  const parts = path.slice(PROTOCOLS_ROOT.length).split('/');
-  return parts.length >= 3 && !!parts[0] && parts[1] === 'Device' && !!parts.slice(2).join('/');
-}
-
-function joinRelink(prefix, link) {
-  if (link) joined.links.set(prefix, link); else joined.links.delete(prefix);
-}
-
-function joinIngest(topic, text) {
-  if (topic.startsWith(DISCOVERY_ROOT)) {
-    const online = text ? presenceOnline(text) : null;
-    if (online === null) joined.presence.delete(topic); else joined.presence.set(topic, online);
-    return;
-  }
-  if (!devicePrefixOk(topic)) return;
-  /* SHAPE TWO: one JSON document at the prefix (VISA), the link inside it. */
-  if (text.trimStart().startsWith('{')) {
-    let doc = null;
-    try { doc = JSON.parse(text); } catch (e) { doc = null; }
-    if (doc && typeof doc === 'object' && !Array.isArray(doc)) {
-      const link = joinScalar(doc[JOIN_LINK_LEAF] == null ? '' : doc[JOIN_LINK_LEAF]);
-      if (link || joined.links.has(topic)) {
-        const held = new Map();
-        Object.entries(doc).forEach(([k, v]) => {
-          const value = JOIN_LEAVES.has(k) ? joinScalar(v) : '';
-          if (value) held.set(k, value);
-        });
-        joined.fields.set(topic, held);
-        joinRelink(topic, link);
-        return;
-      }
-    }
-  }
-  const cut = topic.lastIndexOf('/');
-  const prefix = topic.slice(0, cut);
-  const leaf = topic.slice(cut + 1);
-  if (!text && joined.links.has(topic)) { joined.fields.delete(topic); joinRelink(topic, ''); }
-  if (!devicePrefixOk(prefix)) return;
-  const value = text ? joinScalar(text) : '';
-  if (leaf === JOIN_LINK_LEAF) {
-    joinRelink(prefix, value);
-  } else if (JOIN_LEAVES.has(leaf)) {
-    const held = joined.fields.get(prefix) || new Map();
-    if (value) held.set(leaf, value); else held.delete(leaf);
-    if (held.size) joined.fields.set(prefix, held); else joined.fields.delete(prefix);
-  }
-}
-
-/* The device at a presence topic, as both documents currently say. */
-function sightingOf(presenceTopic) {
-  const prefixes = [...joined.links.entries()]
-    .filter(([, target]) => target === presenceTopic).map(([prefix]) => prefix).sort();
-  const identity = {};
-  JOIN_FIELDS.forEach(([field, leaves]) => {
-    identity[field] = '';
-    prefixes.forEach(prefix => {
-      const held = joined.fields.get(prefix);
-      if (identity[field] || !held) return;
-      const hit = leaves.find(k => held.get(k));
-      if (hit) identity[field] = held.get(hit);
-    });
-  });
-  const online = joined.presence.has(presenceTopic) ? joined.presence.get(presenceTopic) : null;
-  const known = !!(identity.make || identity.model || identity.class || identity.name);
-  return { identity, prefixes, online, known, registerable: known && online !== null && prefixes.length > 0 };
-}
-
-function leafMeaning(leaf) {
-  const row = LEAVES.find(entry => entry[0] === leaf);
-  return row ? { direction: row[1], evidence: row[2] } : { direction: 'undirected', evidence: 'none' };
-}
-
-/* A DISCOVERY TOPIC HAS NO LEAF, and reporting one as `undirected` would be a
-   lie by column. `APK.audio/Discovery/{protocol}/{deviceId}` is two segments and
-   both of them NAME; it carries presence and nothing else. Direction is
-   inferred from the JOINED identity (class, notes, model, name, filing path)
-   against the 34 keywords in element.rs, and online / offline is the evidence.
-   So the leaf columns say what the join says, including why it cannot
-   register the device yet. */
-function topicMeaning(parsed, topic) {
-  if (!parsed) return null;
-  if (parsed.root === 'discovery') {
-    const seen = sightingOf(topic);
-    if (seen.registerable) {
-      const what = seen.identity.class || seen.identity.model || seen.identity.name || seen.identity.make;
-      return { leaf: '', says: `joined — ${what}, ${seen.online ? 'online' : 'offline'}` };
-    }
-    return { leaf: '', says: !seen.prefixes.length
-      ? 'not registerable — no presence_topic link points here'
-      : !seen.known ? 'not registerable — the link has no make, model, class or name beside it'
-      : 'not registerable — no presence document' };
-  }
-  return { leaf: parsed.leaf, says: leafMeaning(parsed.leaf || 'anything else').direction };
+  const element = index.get(topic);
+  if (!element) return { key: '', leaf: '', says: 'the bridge holds no element on this topic' };
+  if (element.origin === 'discovery') return { key: element.key, leaf: '', says: 'joined identity' };
+  const leaf = topic.slice(topic.lastIndexOf('/') + 1);
+  const rule = leafRule(leaf);
+  return { key: element.key, leaf, says: rule ? rule.direction : '—' };
 }
 
 /* ============================================================ read the wire */
@@ -748,7 +604,9 @@ const state = {
   registryNodes: null,   // array, or null when nothing was read
   registryDevices: null,
   registryState: 'unknown',
-  registryRegistrationState: 'unknown'
+  registryRegistrationState: 'unknown',
+  catalog: null,         // the bridge's /x-catalog document, or null
+  catalogState: 'unknown'
 };
 
 /* The bus, held separately: it arrives by push and survives a poll cycle. */
@@ -758,14 +616,20 @@ const bus = {
   url: '',
   topics: new Map(),     // topic -> { count, last }
   capped: false,
-  identityMessages: 0,   // System/Protocols/…/Device/… messages, folded into the join
-  client: null
+  identityMessages: 0,   // messages on the bridge's identity filter (…/Device/#)
+  link: null,            // the APKBus link
+  subscribed: new Map()  // filter -> unsubscribe()
 };
 
 async function readAll() {
   const jobs = [];
 
-  jobs.push(probeJson(`${NODE_BASE}/self`).then(result => {
+  /* The catalog FIRST: it names the IS-04 version every read below uses. */
+  const catalogRead = await probeJson(CATALOG_URL);
+  state.catalogState = catalogRead.state;
+  state.catalog = catalogRead.state === 'ok' ? catalogRead.body : null;
+
+  jobs.push(probeJson(`${nodeBase()}/self`).then(result => {
     state.selfState = result.state;
     state.self = result.state === 'ok' ? result.body : null;
   }));
@@ -775,7 +639,7 @@ async function readAll() {
      not, the page shows one count and one dash, because averaging them into a
      number is how a half-read bridge renders as a healthy one. */
   ['devices', 'sources', 'flows', 'senders', 'receivers'].forEach(name => {
-    jobs.push(probeJson(`${NODE_BASE}/${name}`).then(result => {
+    jobs.push(probeJson(`${nodeBase()}/${name}`).then(result => {
       if (result.state === 'ok' && Array.isArray(result.body)) {
         state.node[name] = result.body;
       } else {
@@ -785,11 +649,11 @@ async function readAll() {
     }));
   });
 
-  jobs.push(probeJson(`${QUERY_BASE}/nodes`).then(result => {
+  jobs.push(probeJson(`${queryBase()}/nodes`).then(result => {
     state.registryState = result.state;
     state.registryNodes = result.state === 'ok' && Array.isArray(result.body) ? result.body : null;
   }));
-  jobs.push(probeJson(`${QUERY_BASE}/devices`).then(result => {
+  jobs.push(probeJson(`${queryBase()}/devices`).then(result => {
     state.registryDevices = result.state === 'ok' && Array.isArray(result.body) ? result.body : null;
   }));
   /* The Registration API is probed and never read. It answers a version list
@@ -804,91 +668,74 @@ async function readAll() {
 
 /* ---------------------------------------------------------------- the bus */
 
-/* The client is loaded lazily and at most once. A page that could not find the
-   library says so as a distinct state — `nolib` — rather than reporting the bus
-   as down, because those are two different faults and only one of them is about
-   the bench. */
-function loadMqttLib() {
-  if (window.mqtt) return Promise.resolve(window.mqtt);
-  return new Promise((resolve) => {
-    let index = 0;
-    const attempt = () => {
-      if (index >= MQTT_LIB_CANDIDATES.length) { resolve(null); return; }
-      const script = document.createElement('script');
-      script.src = MQTT_LIB_CANDIDATES[index++];
-      script.onload = () => resolve(window.mqtt || null);
-      script.onerror = attempt;
-      document.head.appendChild(script);
-    };
-    attempt();
+/* THE BUS, THROUGH THE SHARED HELPER (2026-10-30 audit). `APKBus.connect`
+   (WEB.Frontend-Assets /FrontEnd/shared/apk-bus.js) shares the OS shell's
+   session when framed, else dials `oa_bus_url`, else the page origin's /mqtt
+   with ws or wss by protocol — and loads the one vendored mqtt.js. No port and
+   no loader live here any more. A page with no helper says `nolib`, one with
+   no reachable broker says so, and neither is reported as "the bus is down". */
+const subscriptions = () => (catalogOk() && Array.isArray(state.catalog.subscriptions))
+  ? state.catalog.subscriptions : null;
+const identityFilter = () => (subscriptions() || []).find(f => f.includes('/Device/')) || null;
+
+function onMessage(topic, text) {
+  const idf = identityFilter();
+  if (idf && window.APKBus.topicMatches(idf, topic)) { bus.identityMessages += 1; return; }
+  const existing = bus.topics.get(topic);
+  if (existing) {
+    existing.count += 1;
+    existing.last = Date.now();
+    existing.empty = !text;
+    return;
+  }
+  if (bus.topics.size >= MAX_TOPICS) { bus.capped = true; return; }
+  bus.topics.set(topic, { count: 1, last: Date.now(), empty: !text });
+}
+
+/* The bridge's own filters, once its catalog has said what they are. Re-run
+   every cycle: a bridge that changes its subscriptions is followed. */
+function syncSubscriptions() {
+  const want = subscriptions();
+  if (!bus.link || !want) return;
+  want.forEach(filter => {
+    if (!bus.subscribed.has(filter)) bus.subscribed.set(filter, bus.link.subscribe(filter, onMessage, { qos: 0 }));
+  });
+  [...bus.subscribed.keys()].filter(f => !want.includes(f)).forEach(f => {
+    bus.subscribed.get(f)();
+    bus.subscribed.delete(f);
   });
 }
 
 async function connectBus() {
-  if (location.protocol === 'https:') {
-    bus.status = 'error';
-    bus.detail = 'this page is https and the broker is plain ws:// — the browser blocks it before the network';
-    return;
-  }
-  bus.status = 'loading';
-  const lib = await loadMqttLib();
-  if (!lib) {
+  if (!window.APKBus) {
     bus.status = 'nolib';
-    bus.detail = 'no vendored mqtt client was reachable from this page';
+    bus.detail = '/FrontEnd/shared/apk-bus.js was not reachable from this page';
     draw();
     return;
   }
-
-  const host = location.hostname || HOST;
-  bus.url = `ws://${host}:${BUS_WS_PORT}`;
   bus.status = 'connecting';
   draw();
-
-  const client = lib.connect(bus.url, {
-    /* A READER, exactly as the bridge is. `clean` so this tab inherits no
-       session, and a client id that names the page — an anonymous id in a
-       broker log is a reader nobody can identify later. */
-    clean: true,
+  /* A READER, exactly as the bridge is: a client id that names the page — an
+     anonymous id in a broker log is a reader nobody can identify later. */
+  const link = await window.APKBus.connect({
     clientId: `apk-nmos-bridge-gui-${Math.random().toString(16).slice(2, 10)}`,
-    reconnectPeriod: 4000,
-    connectTimeout: 6000
+    clean: true
   });
-  bus.client = client;
-
-  client.on('connect', () => {
-    bus.status = 'open';
-    bus.detail = '';
-    client.subscribe(SUBSCRIPTIONS, { qos: 0 }, (err) => {
-      if (err) { bus.status = 'error'; bus.detail = String(err.message || err); }
-      draw();
-    });
-    draw();
-  });
-  client.on('error', (err) => {
+  if (!link) {
     bus.status = 'error';
-    bus.detail = String((err && err.message) || err);
+    bus.detail = 'no broker is reachable from this page (not framed in the OS, no oa_bus_url, no /mqtt on this origin)';
     draw();
-  });
-  client.on('close', () => {
+    return;
+  }
+  bus.link = link;
+  bus.url = link.url || (link.shared ? 'the OS shell session' : '');
+  const opened = () => { bus.status = 'open'; bus.detail = ''; syncSubscriptions(); draw(); };
+  link.on('connect', (url) => { if (url) bus.url = url; opened(); });
+  link.on('error', (err) => { bus.status = 'error'; bus.detail = String((err && err.message) || err); draw(); });
+  link.on('close', () => {
     if (bus.status === 'open') { bus.status = 'closed'; bus.detail = 'the connection dropped'; draw(); }
   });
-  client.on('message', (topic, payload) => {
-    /* Both halves of a discovered device go to the join; only the presence
-       half names an element, so the identity subtree is not listed below. */
-    if (topic.startsWith(DISCOVERY_ROOT) || topic.startsWith(PROTOCOLS_ROOT)) {
-      joinIngest(topic, payload.length ? payload.toString() : '');
-    }
-    if (topic.startsWith(PROTOCOLS_ROOT)) { bus.identityMessages += 1; return; }
-    const existing = bus.topics.get(topic);
-    if (existing) {
-      existing.count += 1;
-      existing.last = Date.now();
-      existing.empty = payload.length === 0;
-      return;
-    }
-    if (bus.topics.size >= MAX_TOPICS) { bus.capped = true; return; }
-    bus.topics.set(topic, { count: 1, last: Date.now(), empty: payload.length === 0 });
-  });
+  if (link.connected) opened();
 }
 
 /* ============================================================== derivations */
@@ -904,20 +751,12 @@ function publishedKeys() {
   return new Set(devices.map(d => first(d.tags, 'apk.audio/element-key')).filter(Boolean));
 }
 
-/* The element keys this browser has seen traffic for. Null when the bus was
-   never read, which is not the same as an empty bus. A Discovery key counts
-   only when the join can register it, which is the bridge's own rule. */
+/* The element keys the bridge's CATALOG holds (its own decision), with the
+   topics each stands on. Null when /x-catalog was not read, which is not the
+   same as an empty catalog. */
 function busKeys() {
-  if (bus.status !== 'open' && bus.topics.size === 0) return null;
-  const keys = new Map();          // key -> [topics]
-  bus.topics.forEach((_value, topic) => {
-    const parsed = elementKey(topic);
-    if (!parsed) return;
-    if (parsed.root === 'discovery' && !sightingOf(topic).registerable) return;
-    if (!keys.has(parsed.key)) keys.set(parsed.key, []);
-    keys.get(parsed.key).push(topic);
-  });
-  return keys;
+  if (!catalogOk()) return null;
+  return new Map((state.catalog.elements || []).map(e => [e.key, e.topics || []]));
 }
 
 /* Which of the bridge's own devices the registry is holding. Matched on the
@@ -970,7 +809,7 @@ function drawBus() {
       <div class="box-head">
         <span class="name">DataBus</span>
         <span class="badge">MQTT</span>
-        <span class="addr">${esc(bus.url || `ws://${location.hostname || HOST}:${BUS_WS_PORT}`)}</span>
+        <span class="addr">${esc(bus.url || 'via /FrontEnd/shared/apk-bus.js')}</span>
       </div>
       <div class="box-what">
         The broker every agent on the bench publishes to. This browser holds the same
@@ -980,7 +819,7 @@ function drawBus() {
       <div class="lines">
         <div class="l"><i class="dot ${WORD[0]}"></i><span class="k">this page&rsquo;s connection</span>
           <span class="v s-${WORD[0]}">${esc(WORD[1])}</span></div>
-        ${SUBSCRIPTIONS.map(topic => `
+        ${(subscriptions() || []).map(topic => `
         <div class="l"><i class="dot ${read ? 'ok' : 'unknown'}"></i><span class="k">subscribed</span>
           <span class="v mono">${esc(topic)}</span></div>`).join('')}
         ${bus.detail ? `<div class="l"><i class="dot down"></i><span class="k">detail</span>
@@ -990,8 +829,8 @@ function drawBus() {
         ${countCell(read ? bus.topics.size : null, 'topics seen' + (bus.capped ? ' (capped)' : ''))}
         ${countCell(read ? messages : null, 'messages')}
         ${countCell(read ? bus.identityMessages : null, 'identity messages joined')}
-        ${countCell(keys ? keys.size : null, 'elements they name')}
-        ${countCell(read ? SUBSCRIPTIONS.length : null, 'subscriptions')}
+        ${countCell(keys ? keys.size : null, 'elements the bridge holds')}
+        ${countCell(subscriptions() ? subscriptions().length : null, 'subscriptions')}
       </div>
       <div class="cite">Counted since this tab connected, not since the bridge did — a retained
         topic arrives once, a telemetry stream arrives forever.</div>
@@ -1000,37 +839,38 @@ function drawBus() {
 
 /* ------------------------------------------------------------ column two */
 function drawCatalog() {
+  const ok = catalogOk();
+  const c = state.catalog || {};
+  const discovery = ok ? (c.discovery || []) : null;
+  const waiting = discovery ? discovery.filter(d => !d.registerable).length : null;
   document.getElementById('col-catalog').innerHTML = `
-    <div class="box declared">
+    <div class="box ${ok ? '' : 'declared'}">
       <div class="box-head">
         <span class="name">the catalog</span>
-        <span class="badge warn">not readable</span>
+        <span class="badge ${ok ? 'good' : 'warn'}">${ok ? 'published' : state.catalogState === 'ok' ? 'unknown schema' : 'not read'}</span>
+        <span class="addr">${esc(CATALOG_URL)}</span>
       </div>
       <div class="box-what">
-        State inside the bridge process. There is no API in front of it, so this column states the
-        rules it applies and carries no count of its own — a number here would be this page
-        inventing the thing it exists to check.
+        State inside the bridge process, as the bridge publishes it (<code>Catalog::decisions()</code>).
+        Every count here is the bridge&rsquo;s own; this page decides nothing.
+      </div>
+      <div class="counts">
+        ${countCell(ok ? (c.elements || []).length : null, 'elements held')}
+        ${countCell(discovery ? discovery.length : null, 'presence topics joined')}
+        ${countCell(waiting, 'waiting on identity / presence')}
+        ${countCell(ok ? (c.leaves || []).length : null, 'leaf rules seen')}
       </div>
       <div class="rules">
         <div><b>Two roots, twelve refused.</b> An element is hardware, or a box some hunter found.
           It is not a process.</div>
-        <div><b>Direction is measured where it can be.</b> A <code>status</code> leaf is the element
-          emitting, so it is a sender; a <code>command</code> leaf is it being addressed, so it is a
-          receiver. Most are both, and that is the true answer rather than a hedge.</div>
-        <div><b>Inferred where it cannot.</b> A discovered instrument has no bus behaviour to read,
-          so the identity joined through its <code>presence_topic</code> link is matched against 34
-          keywords — and every resource classified that way is stamped
-          <code>direction-basis: inferred</code>.</div>
-        <div><b>Identity is known, or it is not registered.</b> A presence document says only
-          online / offline. With no link, or a link with no make, model, class or name beside it,
-          the device waits.</div>
-        <div><b>Declared is not alive.</b> A retained <code>config</code> is a thing declaring
-          itself. Only <code>status</code> and <code>telemetry</code> make it live.</div>
-        <div><b>Stale after 90s, forgotten after 300s.</b> Three and ten missed 30-second windows —
-          the ratio <code>contracts/src/device-record.ts</code> already writes.</div>
+        <div><b>Direction is measured where it can be</b>, inferred from a joined class or model
+          where it cannot &mdash; and every resource says which (<code>direction-basis</code>).</div>
+        <div><b>Identity is known, or it is not registered.</b> The join&rsquo;s verdict per presence
+          topic is in the Bus view.</div>
+        <div><b>Declared is not alive.</b> Only <code>status</code> and <code>telemetry</code> make it live.</div>
       </div>
-      <div class="cite">Transcribed from <code>bridge/src/element.rs</code> and
-        <code>bridge/config.ini</code>.</div>
+      <div class="cite">${ok ? `bridge ${esc(c.bridge_version || '?')} · IS-04 ${esc(c.api_version || '?')}`
+        : 'The bridge did not answer /x-catalog — nothing is said about its catalog.'}</div>
     </div>`;
 }
 
@@ -1172,8 +1012,8 @@ function drawGaps() {
       <div class="down-panel warn">
         <strong>Bus &rarr; bridge: not comparable.</strong>
         <p>${!onBus
-          ? 'Nothing has been read off the broker in this tab, so there is no bus side to compare.'
-          : 'The bridge&rsquo;s device list was not read, so there is no bridge side to compare.'}
+          ? 'The bridge&rsquo;s catalog (/x-catalog) was not read, so there is no catalog side to compare.'
+          : 'The bridge&rsquo;s device list was not read, so there is no Node API side to compare.'}
            This is an absent measurement, not an empty result.</p>
       </div>`);
   } else {
@@ -1181,17 +1021,17 @@ function drawGaps() {
     if (missing.length) {
       panels.push(`
         <div class="down-panel">
-          <strong>${missing.length} element${missing.length === 1 ? '' : 's'} on the bus that the
-            bridge is not publishing.</strong>
-          <p>This browser saw traffic naming ${missing.length === 1 ? 'this key' : 'these keys'} and
+          <strong>${missing.length} element${missing.length === 1 ? '' : 's'} the bridge&rsquo;s
+            catalog holds that it is not publishing.</strong>
+          <p>Its <code>/x-catalog</code> names ${missing.length === 1 ? 'this key' : 'these keys'} and
              no Device on <code>${HOST}:${NODE_PORT}</code> carries
              <code>apk.audio/element-key</code> for ${missing.length === 1 ? 'it' : 'them'}. There
              are three causes and they are not the same fault:</p>
           <ul>
             <li><b>Not folded yet</b> &mdash; the topic arrived seconds ago. It will appear on the
                 next cycle.</li>
-            <li><b>Refused</b> &mdash; the last segment names no element, or the topic names a root
-                with nothing under it. The leaf vocabulary on the Bus view says which.</li>
+            <li><b>Refused at registration</b> &mdash; the registry or the Node API rebuild has not
+                taken it yet; <code>docker logs</code> below names the POST that failed.</li>
             <li><b>Forgotten</b> &mdash; <code>Catalog::sweep</code> drops an element that has been
                 live and has not been seen for <code>forget_after_seconds</code> (300&nbsp;s). A
                 <b>retained</b> record whose <code>status</code> says <code>identified</code> counts
@@ -1336,7 +1176,7 @@ function drawElements() {
     <tr>
       <td><i class="dot ${row.live ? 'live' : 'declared'}"></i></td>
       <td>
-        <a href="${esc(`${NODE_BASE}/devices/${row.device.id}`)}" target="_blank" rel="noopener"
+        <a href="${esc(`${nodeBase()}/devices/${row.device.id}`)}" target="_blank" rel="noopener"
            style="color:var(--white);font-weight:600;text-decoration:none">${esc(row.device.label)}</a>
         <span class="topic">${esc(row.device.description || '')}</span>
       </td>
@@ -1391,7 +1231,7 @@ function drawBusView() {
 
   const published = publishedKeys();
   const rows = [...bus.topics.entries()]
-    .map(([topic, seen]) => ({ topic, seen, parsed: elementKey(topic) }))
+    .map(([topic, seen]) => ({ topic, seen, meaning: topicMeaning(topic) }))
     .sort((a, b) => b.seen.last - a.seen.last);
 
   const body = document.getElementById('bus-rows');
@@ -1403,16 +1243,16 @@ function drawBusView() {
     return;
   }
 
-  body.innerHTML = rows.map(({ topic, seen, parsed }) => {
-    const meaning = topicMeaning(parsed, topic);
-    const isPublished = (parsed && published) ? published.has(parsed.key) : null;
+  body.innerHTML = rows.map(({ topic, seen, meaning }) => {
+    const key = meaning && meaning.key;
+    const isPublished = (key && published) ? published.has(key) : null;
     const age = Math.max(0, Math.round((Date.now() - seen.last) / 1000));
     return `
       <tr>
-        <td><i class="dot ${parsed ? (isPublished ? 'ok' : 'declared') : ''}"></i></td>
+        <td><i class="dot ${key ? (isPublished ? 'ok' : 'declared') : ''}"></i></td>
         <td class="mono">${esc(topic)}${seen.empty
           ? ' <span class="badge warn">cleared</span>' : ''}</td>
-        <td class="mono">${parsed ? esc(parsed.key) : '<span class="moot">names no element</span>'}</td>
+        <td class="mono">${key ? esc(key) : `<span class="moot">${meaning ? 'no element' : 'catalog not read'}</span>`}</td>
         <td class="mono">${meaning && meaning.leaf ? esc(meaning.leaf) : '—'}</td>
         <td class="${meaning && !meaning.leaf ? 'moot' : ''}">${meaning ? esc(meaning.says) : '—'}</td>
         <td class="mono">${seen.count}</td>
@@ -1426,12 +1266,21 @@ function drawBusView() {
 function drawStatic() {
   document.getElementById('unread-rows').innerHTML = UNREAD.map(([family, why]) => `
     <tr><td class="mono">${esc(family)}</td><td>${esc(why)}</td></tr>`).join('');
-  document.getElementById('leaf-rows').innerHTML = LEAVES.map(([leaf, direction, evidence, why]) => `
+}
+
+/* The leaf vocabulary, as the bridge reports it for the leaves it has seen. */
+function drawLeaves() {
+  const body = document.getElementById('leaf-rows');
+  if (!catalogOk()) {
+    body.innerHTML = '<tr><td colspan="4" class="empty">The bridge&rsquo;s /x-catalog was not read.</td></tr>';
+    return;
+  }
+  body.innerHTML = (state.catalog.leaves || []).map(({ leaf, direction, evidence }) => `
     <tr>
-      <td class="mono">${esc(leaf)}</td>
+      <td class="mono">${esc(leaf === '*' ? 'anything else' : leaf)}</td>
       <td>${esc(direction)}</td>
-      <td class="${evidence.startsWith('live') ? 's-live' : evidence.startsWith('declared') ? 's-declared' : 'moot'}">${esc(evidence)}</td>
-      <td>${esc(why)}</td>
+      <td class="${evidence === 'status' ? 's-live' : evidence === 'config' ? 's-declared' : 'moot'}">${esc(evidence)}</td>
+      <td>${esc(LEAF_NOTES[leaf] || '')}</td>
     </tr>`).join('');
 }
 
@@ -1495,6 +1344,7 @@ function draw() {
   drawGaps();
   drawElements();
   drawBusView();
+  drawLeaves();
   drawStamp();
 }
 
@@ -1525,6 +1375,7 @@ window.addEventListener('hashchange', () => showView(viewFromHash()));
 
 async function cycle() {
   await readAll();
+  syncSubscriptions();
   draw();
 }
 

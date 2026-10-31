@@ -31,14 +31,14 @@ default 400) stops the walk.
 ## bridge.html
 
 ```
-DataBus (ws://127.0.0.1:9001, mqtt.min.js from /engine/ · /FrontEnd/ · /APK:FrontEnd/ · /APK:OS/ vendor)
-   SUBSCRIPTIONS = Discovery/+/+, System/Protocols/+/Device/#, System/BareMetal/#
-        │  elementKey(), joinIngest(): what the bridge would turn into an element
+DataBus (via /FrontEnd/shared/apk-bus.js: OS shell session · oa_bus_url · origin /mqtt)
+   on the filters /x-catalog `subscriptions` names
+        │  topicMeaning(): what the bridge SAYS it did with each topic
         ▼
-catalog rules (transcribed from the bridge's element.rs / discovered.rs — no API, no count)
+catalog   http://127.0.0.1:3218/x-catalog  (Catalog::decisions(): elements, join verdicts, leaf rules)
         ▼
-Node API  http://127.0.0.1:3218/x-nmos/node/v1.3      ─┐ readAll() every POLL_MS = 5 s
-Query API http://127.0.0.1:3211/x-nmos/query/v1.3     ─┘
+Node API  http://127.0.0.1:3218/x-nmos/node/{api_version}  ─┐ readAll() every POLL_MS = 5 s
+Query API http://127.0.0.1:3211/x-nmos/query/{api_version} ─┘ (api_version from /x-catalog, fallback v1.3)
         ▼
 two named loss lists: on the bus and not published · published and not held
 ```

@@ -16,9 +16,16 @@ What the two NMOS pages keep, each with the code that keeps it. Ecosystem rules 
 
 ## Where it does not hold
 
-- **Transcribed by hand, checked by nothing.** `SEED_PORTS` and the bridge's port constants (`bridge.html:462`–`469`)
-  copy `PODS/POD.protocols/PROTOCOL.discovery.NMOS/Docker/docker-compose.yml`; `UNREAD` and `leafMeaning()` copy the
-  bridge's `element.rs`. A change there is not noticed here.
+- **Ports transcribed by hand.** `SEED_PORTS` and the bridge page's Node/registry ports copy
+  `PODS/POD.protocols/PROTOCOL.discovery.NMOS/Docker/docker-compose.yml`; nothing browser-readable publishes them yet.
+  The catalog rules are NOT copied any more: `bridge.html` renders the bridge's `/x-catalog` (held by
+  `test/bridge.test.js`). `UNREAD` is prose about the families the bridge does not read.
 - **The palette tones are held by hand** against `contracts/tokens/state.json`; the census that enforced them was deleted
   (comment at the top of `bridge.html`'s `<style>`).
 - **Loopback only.** The stack publishes every port on `127.0.0.1`, so the pages work only in a browser on the bench.
+
+## Render the supplier's decision, never re-derive it
+
+`bridge.html` holds no copy of the bridge's rules: elements, join verdicts, leaf meanings, subscriptions and the
+IS-04 version all come from the bridge's own `GET :3218/x-catalog` (schema `apk.audio/nmos-bridge-catalog@1`). An
+unknown schema is not read. The bus is the shared helper's (`/FrontEnd/shared/apk-bus.js`), not a private loader.
