@@ -60,3 +60,6 @@ Checked by hand against the running stack: the NMOS Query API (`127.0.0.1:3211/x
   5000/5001 and in-network DUT addresses stay (kept by design: DockTor publishes no rows for them). Verified:
   `node --test test/*.test.js` 10 pass (fixture `test/fixtures/api_os_endpoints.json` in the relay's shape). Live
   once Frontend-Assets is rebuilt and DockTor/OsApi serve the list.
+
+## Releases
+- **Released `2.0.0`, tag `v2.0.0`** (2026-11-01, ROAD-3452, the owner's V2) — no SDK pin; every manifest says 2.0.0; GitHub release `v2.0.0`.
