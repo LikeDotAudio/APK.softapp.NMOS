@@ -435,7 +435,9 @@
 <!-- THE ONE TABLE (FrontEnd/shared/apk-table.*, vendored; check.sh webshared). Before the
      page's script: the hosts above are adopted APKTables by the time it writes their rows. -->
 <script src="vendor/apk-table/apk-table.js"></script>
+<script src="vendor/apk-contracts/apk-contracts.global.js"></script>
 <script src="/FrontEnd/shared/apk-bus.js"></script>
+<script src="vendor/apk-softapp/apk-softapp.js"></script>
 <script src="bench-endpoints.js"></script>
 <script>
 "use strict";
@@ -1413,6 +1415,27 @@ draw();
 cycle();
 connectBus();
 setInterval(() => { if (document.getElementById('live').checked) cycle(); }, POLL_MS);
+/* The ? help (F1): what the bridge view reads and lets you do. */
+if (window.APKSoftapp) APKSoftapp.describe({
+  name: 'NMOS Bridge',
+  does: 'Draws APK-NMOS-Bridge end to end: the DataBus it reads, its catalog, the Node API it serves and the registry it registers into, with the two gaps named.',
+  inputs: [
+    { name: 'Port list', from: '/api/os/endpoints (DockTor, via WEB.OsApi); fallback ports when it does not answer', kind: 'http' },
+    { name: "The bridge's catalog", from: `http://${HOST}:<node>/x-catalog`, kind: 'http' },
+    { name: 'Node API', from: `http://${HOST}:<node>/x-nmos/node/… (self, devices, senders, …)`, kind: 'http' },
+    { name: 'Registry', from: `http://${HOST}:<query>/x-nmos/query/… and the registration API`, kind: 'http' },
+    { name: 'Bus traffic', from: "this browser's own subscription to the filters the bridge's /x-catalog lists", kind: 'bus' },
+  ],
+  outputs: [
+    { name: 'Bridge / Elements / Bus views', to: 'drawn on this page; it publishes nothing and registers nothing', kind: 'page' },
+  ],
+  controls: [
+    { name: 'Bridge / Elements / Bus', how: 'switch view (also #/elements, #/bus in the address)' },
+    { name: 'Refresh', how: 'read every link of the chain again now' },
+    { name: 'live', how: `re-read every ${POLL_MS / 1000} s while ticked` },
+  ],
+  problems: ['fetch_failed', 'device_unreachable', 'bad_json', 'plugin_down', 'bus_missing'],
+});
 </script>
 </body>
 </html>

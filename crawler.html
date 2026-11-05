@@ -502,6 +502,8 @@
 <!-- THE ONE TABLE (FrontEnd/shared/apk-table.*, vendored; check.sh webshared). Before the
      page's script: the hosts above are adopted APKTables by the time it writes their rows. -->
 <script src="vendor/apk-table/apk-table.js"></script>
+<script src="vendor/apk-contracts/apk-contracts.global.js"></script>
+<script src="vendor/apk-softapp/apk-softapp.js"></script>
 <script src="bench-endpoints.js"></script>
 <script>
 "use strict";
@@ -1581,6 +1583,14 @@ async function loadTesting() {
   catch (err) {
     $('suites').innerHTML = '';
     $('suite-count').textContent = '';
+    if (window.APKSoftapp) {
+      APKSoftapp.showProblem('plugin_down', { into: $('testing-context'), subject: 'NMOS testing tool',
+        detail: `${base}/ — ${err && err.message || err}`, onRetry: loadTesting,
+        fix: ["Start it: docker compose -f 'APK:PODS/Server:Discovery:NMOS/Docker/docker-compose.yml' up -d nmos-testing",
+              'The suite catalogue is read from the tool itself; nothing is cached, so there is no list until it answers.'] });
+      $('suite-detail').innerHTML = '';
+      return;
+    }
     $('testing-context').innerHTML = `
       <div class="down-panel">
         <strong>The testing tool did not answer.</strong>
@@ -1730,6 +1740,14 @@ async function runSuite() {
     $('run-stamp').textContent = '';
   }
   catch (err) {
+    if (window.APKSoftapp) {
+      APKSoftapp.showProblem('fetch_failed', { into: $('run-result'), subject: `${id} — the run did not complete`,
+        detail: String(err && err.message || err), onRetry: runSuite,
+        fix: ['The endpoint addresses are reached from INSIDE the testing container: a refusal usually means a service name it cannot resolve.',
+              '127.0.0.1 in an endpoint row is the container talking to itself — use the service name instead.'] });
+      $('run-stamp').textContent = '';
+      return;
+    }
     $('run-result').innerHTML = `
       <div class="down-panel"><strong>The run did not complete.</strong>
       <p>${esc(err && err.message || err)}. The addresses above are reached from INSIDE the
@@ -1861,6 +1879,30 @@ $('collapse').addEventListener('click', () => {
   recall();
   crawl();
 })();
+/* The ? help (F1): what the crawler reads, writes and lets you do. */
+if (window.APKSoftapp) APKSoftapp.describe({
+  name: 'NMOS Crawler',
+  does: 'Asks every port on a host for /x-nmos/, walks whatever answers down to its resources, and collates them into one set of lists, a map and the test points it touched.',
+  inputs: [
+    { name: 'Port list', from: '/api/os/endpoints (DockTor, via WEB.OsApi); a fallback list when it does not answer', kind: 'http' },
+    { name: 'NMOS APIs', from: 'http://<host>:<port>/x-nmos/… on each port, paged collections walked to the end', kind: 'http' },
+    { name: 'Testing tool catalogue', from: `http://<host>:${TESTING_PORT}/ (nmos-testing)`, kind: 'http' },
+    { name: 'Host, ports, deep', from: 'typed in the header; remembered in this browser', kind: 'value' },
+  ],
+  outputs: [
+    { name: 'Lists / Map / Test points', to: 'drawn on this page; nothing is written to any API', kind: 'page' },
+    { name: 'Suite run', to: `POST http://<host>:${TESTING_PORT}/api — the result is drawn under Testing`, kind: 'http' },
+  ],
+  controls: [
+    { name: 'crawl / stop', how: 'walk the host and ports now, or stop a walk part way' },
+    { name: 'host, ports', how: 'the address and the ports to ask; a port not on the list can be typed' },
+    { name: 'deep, budget', how: 'enter every version, and cap how many reads one crawl may make' },
+    { name: 'Lists / Map / Test points / Testing', how: 'switch view; click a port, node or device on the Map to focus it' },
+    { name: 'expand all / collapse all', how: 'open or shut every list' },
+    { name: 'Testing → a suite → run', how: 'run one nmos-testing suite against the endpoints you fill in' },
+  ],
+  problems: ['fetch_failed', 'timeout', 'bad_json', 'device_unreachable', 'plugin_down'],
+});
 </script>
 </body>
 </html>
