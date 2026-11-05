@@ -306,6 +306,7 @@
   .down-panel li { margin: 2px 0; }
   .down-panel li code { color: var(--ink); }
 </style>
+<link rel="stylesheet" href="vendor/apk-table/apk-table.css">
 </head>
 <body>
 
@@ -380,13 +381,12 @@
       element's behalf.
     </p>
     <div class="filters" id="element-filters"></div>
-    <table>
-      <thead><tr>
+    <div class="apk-table-host" data-apk-table-host="nmos-bridge-elements" data-apk-opts='{"id":"nmos-bridge-elements","bodyId":"element-rows"}'>
+      <template data-apk-part="head"><tr>
         <th></th><th>Device</th><th>Origin</th><th>Direction</th><th>Basis</th>
         <th>Evidence</th><th>Endpoints</th><th>Registry</th><th>Bus topics</th>
-      </tr></thead>
-      <tbody id="element-rows"></tbody>
-    </table>
+      </tr></template>
+    </div>
   </section>
 
   <!-- ======================================================= 3. THE BUS -->
@@ -401,13 +401,12 @@
     <div id="bus-state"></div>
 
     <h2>Live traffic on the two roots</h2>
-    <table>
-      <thead><tr>
+    <div class="apk-table-host" data-apk-table-host="nmos-bridge-traffic" data-apk-opts='{"id":"nmos-bridge-traffic","bodyId":"bus-rows"}'>
+      <template data-apk-part="head"><tr>
         <th></th><th>Topic</th><th>Element key it names</th><th>Leaf</th>
         <th>What the leaf says</th><th class="mono">msgs</th><th>Last</th><th>Published</th>
-      </tr></thead>
-      <tbody id="bus-rows"></tbody>
-    </table>
+      </tr></template>
+    </div>
 
     <h2>The roots it does not read, and why</h2>
     <p class="note">
@@ -416,10 +415,9 @@
       <code>bridge/src/element.rs</code>. An agent registered as an NMOS device would put
       <code>apk:audio:mqtt</code> in a plant controller's device list beside a real oscilloscope.
     </p>
-    <table>
-      <thead><tr><th>Family</th><th>Why it is not an element</th></tr></thead>
-      <tbody id="unread-rows"></tbody>
-    </table>
+    <div class="apk-table-host" data-apk-table-host="nmos-bridge-unread" data-apk-opts='{"id":"nmos-bridge-unread","bodyId":"unread-rows"}'>
+      <template data-apk-part="head"><tr><th>Family</th><th>Why it is not an element</th></tr></template>
+    </div>
 
     <h2>The leaf vocabulary</h2>
     <p class="note">
@@ -428,13 +426,15 @@
       <code>leaves[]</code> — not transcribed here. An unknown last segment is still
       stripped, so <code>PI/{host}/web/dashboard</code> yields the element <code>PI/{host}/web</code>.
     </p>
-    <table>
-      <thead><tr><th>Leaf</th><th>Direction it sets</th><th>Evidence it sets</th><th>Why</th></tr></thead>
-      <tbody id="leaf-rows"></tbody>
-    </table>
+    <div class="apk-table-host" data-apk-table-host="nmos-bridge-leaves" data-apk-opts='{"id":"nmos-bridge-leaves","bodyId":"leaf-rows"}'>
+      <template data-apk-part="head"><tr><th>Leaf</th><th>Direction it sets</th><th>Evidence it sets</th><th>Why</th></tr></template>
+    </div>
   </section>
 </main>
 
+<!-- THE ONE TABLE (FrontEnd/shared/apk-table.*, vendored; check.sh webshared). Before the
+     page's script: the hosts above are adopted APKTables by the time it writes their rows. -->
+<script src="vendor/apk-table/apk-table.js"></script>
 <script src="/FrontEnd/shared/apk-bus.js"></script>
 <script src="bench-endpoints.js"></script>
 <script>

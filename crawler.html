@@ -383,6 +383,7 @@
     .ep { grid-template-columns: 1fr; }
   }
 </style>
+<link rel="stylesheet" href="vendor/apk-table/apk-table.css">
 </head>
 <body>
 
@@ -460,13 +461,13 @@
     <div class="vitals" id="point-vitals"></div>
     <div class="list">
       <div class="list-body" style="border-top:0;max-height:70vh;overflow:auto">
-        <table>
-          <thead><tr>
+        <div class="apk-table-host" data-apk-table-host="nmos-crawler-points" data-apk-opts='{"id":"nmos-crawler-points","bodyId":"point-rows"}'>
+          <template data-apk-part="head"><tr>
             <th>#</th><th>Address</th><th>What it is</th><th>Answer</th>
             <th style="text-align:right">ms</th><th style="text-align:right">Yield</th>
-          </tr></thead>
-          <tbody id="point-rows"><tr><td colspan="6" class="s-dim">no crawl yet</td></tr></tbody>
-        </table>
+          </tr></template>
+          <template data-apk-part="body"><tr><td colspan="6" class="s-dim">no crawl yet</td></tr></template>
+        </div>
       </div>
     </div>
   </section>
@@ -498,6 +499,9 @@
   </section>
 </main>
 
+<!-- THE ONE TABLE (FrontEnd/shared/apk-table.*, vendored; check.sh webshared). Before the
+     page's script: the hosts above are adopted APKTables by the time it writes their rows. -->
+<script src="vendor/apk-table/apk-table.js"></script>
 <script src="bench-endpoints.js"></script>
 <script>
 "use strict";
