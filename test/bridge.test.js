@@ -1,7 +1,7 @@
 // Part of the APK.audio project — http://APK.audio — made by Anthony Kuzub
 // MIT Licence. Free, for everyone, for ever. Full text in LICENSE at the root.
 // bridge.html renders the bridge's /x-catalog and decides nothing (2026-10-30
-// audit). These tests load the page's own inline script into a vm with a stub
+// audit). These tests load the page's own scripts (js/) into a vm with a stub
 // DOM, hand it a recorded catalog, and check what it renders for a topic is
 // what the catalog says — and that no copy of the bridge's rules is back.
 //     node --test PODS/POD.THIN/Softapps/HARDWARE_AND_NETWORK/NMOS.Server/test/*.test.js
@@ -15,7 +15,8 @@ const vm = require('node:vm');
 const HERE = __dirname;
 const html = fs.readFileSync(path.join(HERE, '..', 'bridge.html'), 'utf8');
 const catalog = JSON.parse(fs.readFileSync(path.join(HERE, 'fixtures', 'x-catalog.json'), 'utf8'));
-const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]);
+// The page's own scripts, in its load order (js/, ROAD-3765).
+const inline = [...html.matchAll(/<script src="(js\/[^"]+)"><\/script>/g)].map(m => fs.readFileSync(path.join(HERE, '..', m[1]), 'utf8'));
 
 function page() {
   const el = () => ({ innerHTML: '', textContent: '', checked: false, classList: { toggle() {} }, onclick: null });

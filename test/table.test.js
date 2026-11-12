@@ -44,7 +44,9 @@ for (const [file, expect] of [
       assert.ok(t.columns().length > 1, `${id} has its columns`);
     }
     assert.strictEqual(document.body.querySelectorAll('table').length, hosts.length);
-    assert.doesNotMatch(html, /<table|createElement\(['"]table/);
-    assert.ok(html.indexOf('vendor/apk-table/apk-table.js') < html.indexOf('<script>\n'), 'loads before the page script');
+    const page = html + [...html.matchAll(/<script src="(js\/[^"]+)"><\/script>/g)].map(m => fs.readFileSync(path.join(ROOT, m[1]), 'utf8')).join('\n');
+    assert.doesNotMatch(page, /<table|createElement\(['"]table/);
+    assert.ok(html.indexOf('<script src="js/') > 0, 'the page script is in js/');
+    assert.ok(html.indexOf('vendor/apk-table/apk-table.js') < html.indexOf('<script src="js/'), 'loads before the page script');
   });
 }

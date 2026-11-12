@@ -32,10 +32,11 @@ test('load(): DockTor when it answers, fallback with a reason on 503, 404, empty
   assert.strictEqual((await bench.load(async () => { throw new TypeError('down'); })).source, 'fallback');
 });
 
-/* Each page's inline script, with bench-endpoints.js, in a vm with a stub DOM. */
-function pageScript(file) {
+/* Each page's own scripts (js/, in the page's load order: ROAD-3765), with
+   bench-endpoints.js, in a vm with a stub DOM. */
+function pageScripts(file) {
   const html = fs.readFileSync(path.join(__dirname, '..', file), 'utf8');
-  return [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(m => m[1]).pop();
+  return [...html.matchAll(/<script src="(js\/[^"]+)"><\/script>/g)].map(m => fs.readFileSync(path.join(__dirname, '..', m[1]), 'utf8'));
 }
 
 function bridge() {
@@ -46,7 +47,7 @@ function bridge() {
     fetch: () => Promise.reject(new TypeError('no network')), setInterval: () => 0, addEventListener() {} };
   ctx.window = ctx;
   vm.createContext(ctx);
-  vm.runInContext(pageScript('bridge.html'), ctx);
+  pageScripts('bridge.html').forEach(code => vm.runInContext(code, ctx));
   return (code) => vm.runInContext(code, ctx);
 }
 
@@ -62,7 +63,7 @@ test('bridge.html takes its ports from the bench and keeps the copied ones only 
 });
 
 test('crawler.html seeds from the bench, keeps its list only as the fallback, and loads the helper', () => {
-  const script = pageScript('crawler.html');
+  const script = pageScripts('crawler.html').join('\n');
   const start = script.indexOf('const FALLBACK_SEED_PORTS');
   const end = script.indexOf('return true;\n}', start) + 'return true;\n}'.length;
   const ctx = { Set, JSON };
