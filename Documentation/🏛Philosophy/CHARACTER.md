@@ -6,8 +6,7 @@ A careful investigator. It walks what is really there, counts only what it measu
 
 - `bridge.html`: "A DASH IS NOT A ZERO, ANYWHERE."
 - `bridge.html`: "THE TWO GAPS ARE THE WHOLE POINT."
-- `bridge.html`: "Both are drawn as named lists, never as a single \"healthy\" lamp".
-
+- `bridge.html`: "Both are drawn as named lists, never as a single "healthy" lamp".
 - `js/bridge-state.js`: "a tab that holds every topic it ever saw is a leak dressed as a feature".
 - `js/crawler-crawl.js`: the bridge's port is marked "ours — the DataBus, published as NMOS".
 
