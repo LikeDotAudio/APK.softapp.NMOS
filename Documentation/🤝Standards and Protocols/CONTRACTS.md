@@ -45,3 +45,22 @@ Both pages call `APKSoftapp.describe` (`js/crawler-testing.js:345`, `js/bridge-v
 ## Timing and limits
 
 Poll 5 s (bridge); request timeout 4000 ms, page limit 100, page ceiling 200 (crawler, `js/crawler-crawl.js:132-134`); request budget 400 by default, at least 20.
+
+## Names in the source that are not contracts
+
+The source holds these names. Each one is not a contract, for the reason given.
+
+| Name | File and line | Why |
+|---|---|---|
+| `APK.audio/System/Protocols` | `js/bridge-state.js:63` | display text: a row of the `UNREAD` list that the page shows; it names a topic family that the bridge does not read, and the page does not subscribe it |
+| `APK.audio/System/Agents` | `js/bridge-state.js:64` | display text: a row of the `UNREAD` list that the page shows; it names a topic family that the bridge does not read, and the page does not subscribe it |
+| `APK.audio/System/Config` | `js/bridge-state.js:65` | display text: a row of the `UNREAD` list that the page shows; it names a topic family that the bridge does not read, and the page does not subscribe it |
+| `APK.audio/Gui` | `js/bridge-state.js:66` | display text: a row of the `UNREAD` list that the page shows; it names a topic family that the bridge does not read, and the page does not subscribe it |
+| `APK.audio/Komand/cmd` | `js/bridge-state.js:67` | display text: a row of the `UNREAD` list that the page shows; it names a topic family that the bridge does not read, and the page does not subscribe it |
+| `APK.audio/System/CapturePoints` | `js/bridge-state.js:68` | display text: a row of the `UNREAD` list that the page shows; it names a topic family that the bridge does not read, and the page does not subscribe it |
+| `APK.audio/System/Captures` | `js/bridge-state.js:69` | display text: a row of the `UNREAD` list that the page shows; it names a topic family that the bridge does not read, and the page does not subscribe it |
+| `APK.audio/System/DataMigration` | `js/bridge-state.js:70` | display text: a row of the `UNREAD` list that the page shows; it names a topic family that the bridge does not read, and the page does not subscribe it |
+| `APK.audio/System/RepositoryManager` | `js/bridge-state.js:71` | display text: a row of the `UNREAD` list that the page shows; it names a topic family that the bridge does not read, and the page does not subscribe it |
+| `APK.audio/System/FileBrowser` | `js/bridge-state.js:72` | display text: a row of the `UNREAD` list that the page shows; it names a topic family that the bridge does not read, and the page does not subscribe it |
+| `APK.audio/Audio/WebRTC` | `js/bridge-state.js:73` | display text: a row of the `UNREAD` list that the page shows; it names a topic family that the bridge does not read, and the page does not subscribe it |
+| `APK.audio/Time/Mark` | `js/bridge-state.js:74` | display text: a row of the `UNREAD` list that the page shows; it names a topic family that the bridge does not read, and the page does not subscribe it |
