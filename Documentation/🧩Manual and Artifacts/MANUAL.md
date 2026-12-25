@@ -44,7 +44,7 @@ A dash means that the page did not read the value. A dash is not zero.
 
 ## Screens
 
-The first picture shows the crawler before a crawl. The automatic start was switched off for this picture.
+The first picture shows the crawler before a crawl. For this picture, the automatic start was off.
 
 ![Crawler before a crawl](../%F0%9F%93%B8Shots/crawler.png)
 
