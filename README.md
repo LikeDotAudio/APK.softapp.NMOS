@@ -13,6 +13,8 @@
 
 ---
 
+**Docs:** [Manual](Documentation/%F0%9F%A7%A9Manual%20and%20Artifacts/MANUAL.md) · [Contracts](Documentation/%F0%9F%A4%9DStandards%20and%20Protocols/CONTRACTS.md) · [Character](Documentation/%F0%9F%8F%9BPhilosophy/CHARACTER.md) · [Development ideas](Documentation/%F0%9F%92%A1Notes%20and%20Ideas/DEVELOPMENT-IDEAS.md)
+
 ## ⚙️ Repository Overview
 A standalone Git repository mounted at `PODS/POD.THIN/Softapps/HARDWARE_AND_NETWORK/NMOS.Server`. Two pages, no server of its own:
 
@@ -28,8 +30,8 @@ The status page (`index.html` + its TypeScript in `src/`/`dist/`) was removed by
 
 ## 🚀 Usage & Integration
 * **Web Portal Entry**: no `display.json` here; `PODS/POD.THIN/OS/NMOS/display.json` names this folder as its `launcher`, and the generated tile carries `"route": "#/nmos-server"` — opening it opens the OS NMOS window (`PODS/POD.THIN/OS/NMOS`, id `NMOS_Server`), which frames `crawler.html`. `PODS/POD.THIN/OS/NMOS Bridge` frames `bridge.html`.
-* **Build**: none — both pages are plain HTML with inline scripts.
-* **Run**: open the pages from the portal (the NMOS stack publishes every port on `127.0.0.1` only, so the browser must be on the bench). The crawler and bridge pages are plain HTML with inline scripts.
+* **Build**: none — both pages are plain HTML with scripts in `js/` and styles in `css/` (ROAD-3765).
+* **Run**: open the pages from the portal (the NMOS stack publishes every port on `127.0.0.1` only, so the browser must be on the bench).
 * **Tests**: `node --test test/*.test.js` — bridge.html's own script in a vm with a stub DOM, fed a recorded `/x-catalog` (`test/fixtures/x-catalog.json`).
 * **Remote Repository**: `https://github.com/LikeDotAudio/APK.softapp.NMOS.git`
 

@@ -9,5 +9,6 @@ How to use it and how it is built.
 |---|---|
 | [ARCHITECTURE.md](ARCHITECTURE.md) | Architecture — NMOS.Server |
 | [INTERFACES.md](INTERFACES.md) | APK.softapp.NMOS — interfaces and deployment |
+| [MANUAL.md](MANUAL.md) | Manual: NMOS Server pages |
 | [SMOKE.md](SMOKE.md) | Smoke test — NMOS.Server |
 <!-- /wiki:index -->

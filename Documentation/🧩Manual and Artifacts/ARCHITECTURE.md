@@ -49,7 +49,10 @@ Views are in the address (`#/bridge`, `#/elements`, `#/bus`).
 
 | File | Role |
 |---|---|
-| `crawler.html` | The crawler, inline script and style |
-| `bridge.html` | The bridge drawing, inline script and style |
+| `crawler.html`, `css/crawler.css` | The crawler page and style |
+| `js/crawler-crawl.js`, `js/crawler-draw.js`, `js/crawler-testing.js` | Walk, drawing, Testing view and controls |
+| `bridge.html`, `css/bridge.css` | The bridge page and style |
+| `js/bridge-state.js`, `js/bridge-columns.js`, `js/bridge-views.js` | Reads and state, the chain columns, the views |
+| `bench-endpoints.js` | The bench port list from DockTor |
 
 Where every NMOS piece lives: "Where NMOS lives" in `PODS/POD.protocols/PROTOCOL.discovery.NMOS/README.md`.
