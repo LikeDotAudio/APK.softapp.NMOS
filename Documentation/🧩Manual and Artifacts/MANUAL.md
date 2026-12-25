@@ -48,7 +48,7 @@ The first picture shows the crawler before a crawl. For this picture, the automa
 
 ![Crawler before a crawl](../%F0%9F%93%B8Shots/crawler.png)
 
-The second picture shows the Bus view with the recorded test catalogue of the repository. No bridge or broker was connected.
+The second picture shows the Bus view with the recorded test catalogue of the repository. The view had no connection to a bridge or a broker.
 
 ![Bus view of the bridge page](../%F0%9F%93%B8Shots/bridge-bus.png)
 
